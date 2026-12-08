@@ -17,6 +17,7 @@ import java.io.*;
 import java.nio.*;
 import java.nio.charset.*;
 import java.util.*;
+import java.util.function.IntFunction;
 import java.util.regex.*;
 
 public class MainActivity extends Activity {
@@ -46,6 +47,7 @@ public class MainActivity extends Activity {
     SeekBar seek;boolean seeking=false;int seekingChapter=-1;
     OfflineSpeaker offline;
     DlnaCast cast;
+    DlnaSpeech castSpeech;
     SpeechStartupTiming startupTiming;
     static final long MODEL_IDLE_MS=120000;
     final Handler modelHandler=new Handler(Looper.getMainLooper());
@@ -159,9 +161,9 @@ public class MainActivity extends Activity {
     void followReadingPosition(){if(destroyed||!canDrawReader()||readingFollowBlocked()||content.getLayout()==null||renderedChapter<0||renderedChapter>=chapters.size())return;Chapter c=chapters.get(renderedChapter);int source=latestHighlightStart>=c.start&&latestHighlightStart<c.end?latestHighlightStart:position;if(source<c.start||source>=c.end)return;int offset=Math.max(0,Math.min(source-c.start,content.length()));int y=content.getLayout().getLineTop(content.getLayout().getLineForOffset(offset))+content.getTop();if(y<scroll.getScrollY()||y>scroll.getScrollY()+scroll.getHeight()-dp(90)){scroll.endManualMotion();scroll.smoothScrollTo(0,Math.max(0,y-dp(60)));}}
     void highlight(int start,int end){latestHighlightStart=start;latestHighlightEnd=end;if(chapters.isEmpty()||!canDrawReader()||renderedChapter<0||renderedChapter>=chapters.size())return;highlightUpdates++;Chapter c=chapters.get(renderedChapter);int a=Math.max(0,start-c.start),b=Math.min(c.end,end)-c.start;if(a>=b)return;if(!(content.getText() instanceof Spannable))content.setText(content.getText(),TextView.BufferType.SPANNABLE);Spannable span=(Spannable)content.getText();for(ForegroundColorSpan old:span.getSpans(0,span.length(),ForegroundColorSpan.class))span.removeSpan(old);span.setSpan(new ForegroundColorSpan(0xff1aa7d0),a,b,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);content.post(this::followReadingPosition);}
     void refreshManagedVoice(){long revision=readingPrefs.getLong("voice_selection_revision",0);if(revision==managedVoiceRevision||playing)return;managedVoiceRevision=revision;systemVoiceKey=readingPrefs.getString(readingVoicePreference(voiceLanguage()),"");}
-    void startReading(){refreshManagedVoice();if(cast!=null&&cast.device!=null&&usesSystem()){new AlertDialog.Builder(this).setMessage(R.string.cast_imported_required).setPositiveButton(android.R.string.ok,null).show();return;}if(languageProgress!=null&&languageProgress.isShowing())return;if(translationModelsDialog!=null&&translationModelsDialog.isShowing())return;if(!readingLanguage.isEmpty()&&!ensureReadingVoice()){toast(getString(R.string.ui_63));return;}if(readingLanguage.isEmpty()&&VoiceLanguages.available(system,VoicePackages.get(this)).isEmpty()){toast(getString(R.string.ui_63));return;}if(!text.isEmpty()&&chapters.isEmpty()){toast(getString(R.string.ui_64));return;}if(text.isEmpty()){toast(getString(R.string.ui_58));return;}if(!readingLanguage.isEmpty()&&usesSystem()){if(system==null||system.find(systemVoiceKey)==null){toast(getString(R.string.ui_65));return;}}startupTiming=new SpeechStartupTiming();modelHandler.removeCallbacks(modelRelease);try{PlaybackService.begin(this,new PlaybackService.Host(){public void focusReady(){if(playing&&focusGeneration!=generation){focusGeneration=generation;speakNext();}}public void interrupted(String reason){MainActivity.this.stop(false);setReaderStatus(reason);}public void play(){if(!playing)startReading();}public void pause(){MainActivity.this.stop(false);setReaderStatus(getString(R.string.ui_67));}public void stop(){MainActivity.this.stop();}public void previous(){mediaJump(-1);}public void next(){mediaJump(1);}public void seek(float fraction){mediaSeek(fraction);}public ReadingMediaState state(){return mediaState();}});}catch(RuntimeException e){setReaderStatus(getString(R.string.ui_68));return;}playing=true;play.setText("Ⅱ");play.setContentDescription(getString(R.string.ui_69));updateScreenAwake();scheduleReadingFollow();PlaybackService.refreshActive(true);}
+    void startReading(){refreshManagedVoice();if(languageProgress!=null&&languageProgress.isShowing())return;if(translationModelsDialog!=null&&translationModelsDialog.isShowing())return;if(!readingLanguage.isEmpty()&&!ensureReadingVoice()){toast(getString(R.string.ui_63));return;}if(readingLanguage.isEmpty()&&VoiceLanguages.available(system,VoicePackages.get(this)).isEmpty()){toast(getString(R.string.ui_63));return;}if(!text.isEmpty()&&chapters.isEmpty()){toast(getString(R.string.ui_64));return;}if(text.isEmpty()){toast(getString(R.string.ui_58));return;}if(!readingLanguage.isEmpty()&&usesSystem()){if(system==null||system.find(systemVoiceKey)==null){toast(getString(R.string.ui_65));return;}}startupTiming=new SpeechStartupTiming();modelHandler.removeCallbacks(modelRelease);try{PlaybackService.begin(this,new PlaybackService.Host(){public boolean casting(){return cast!=null&&cast.device!=null;}public void focusReady(){if(playing&&focusGeneration!=generation){focusGeneration=generation;speakNext();}}public void interrupted(String reason){MainActivity.this.stop(false);setReaderStatus(reason);}public void play(){if(!playing)startReading();}public void pause(){MainActivity.this.stop(false);setReaderStatus(getString(R.string.ui_67));}public void stop(){MainActivity.this.stop();}public void previous(){mediaJump(-1);}public void next(){mediaJump(1);}public void seek(float fraction){mediaSeek(fraction);}public ReadingMediaState state(){return mediaState();}});}catch(RuntimeException e){setReaderStatus(getString(R.string.ui_68));return;}playing=true;play.setText("Ⅱ");play.setContentDescription(getString(R.string.ui_69));updateScreenAwake();scheduleReadingFollow();PlaybackService.refreshActive(true);}
     void stop(){stop(true);}
-    void stop(boolean releaseService){cancelVoiceChange();if(startupTiming!=null&&!startupTiming.completed)startupTiming.cancelled=true;followHandler.removeCallbacks(followResume);languageRequest++;if(languageProgress!=null){languageProgress.dismiss();languageProgress=null;}if(releaseService)PlaybackService.end(this);generation++;if(translatedSession!=null){translatedSession.cancel();translatedSession=null;}setPreviewKey("");playing=false;if(offline!=null)offline.stop();if(system!=null)system.stop();if(play!=null){play.setText("▶");play.setContentDescription(getString(R.string.ui_26));}getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);scheduleModelRelease();save(true);}
+    void stop(boolean releaseService){cancelVoiceChange();if(startupTiming!=null&&!startupTiming.completed)startupTiming.cancelled=true;followHandler.removeCallbacks(followResume);languageRequest++;if(languageProgress!=null){languageProgress.dismiss();languageProgress=null;}if(releaseService)PlaybackService.end(this);generation++;if(translatedSession!=null){translatedSession.cancel();translatedSession=null;}setPreviewKey("");playing=false;stopCastSpeech();if(offline!=null)offline.stop();if(system!=null)system.stop();if(play!=null){play.setText("▶");play.setContentDescription(getString(R.string.ui_26));}getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);scheduleModelRelease();save(true);}
     static int nextSpeechEnd(String value,int start,int limit){return SpeechSegmenter.end(value,start,limit); }
     void beginModeSwipe(boolean target){
         swipeOriginalMode=readingMode;swipeTargetMode=target;swipeScroll=scroll.getScrollY();
@@ -191,15 +193,112 @@ public class MainActivity extends Activity {
         for(Chapter readable:chapters){if(repeatChapter>=0&&readable!=chapters.get(repeatChapter))continue;for(int at=Math.max(position,readable.start);at<readable.end;){while(at<readable.end&&Character.isWhitespace(text.charAt(at)))at++;if(at>=readable.end)break;int end=readingLanguage.isEmpty()?nextSpeechEnd(text,at,readable.end):TranslationText.end(text,at,readable.end);if(!usesSystem()&&lines.isEmpty())end=SpeechSegmenter.firstEnd(text,at,end);String speech=TranslationText.speechText(text.substring(at,end));if(!TranslationText.speakable(speech)){at=end;continue;}lines.add(speech);starts.add(at);ends.add(end);at=end;}}
         if(lines.isEmpty()){stop();setReaderStatus(getString(R.string.ui_71));return;}
         timing.planningMs=SystemClock.elapsedRealtime()-planningAt;activeUtterance=generation+":continuous";final String id=activeUtterance;
+        startCastSpeech(id);
         if(readingLanguage.isEmpty()){setReaderStatus(getString(R.string.ui_72));playOriginalSequence(id,lines,starts,ends,repeatChapter,0,false,new HashSet<>());return;}
         final OfflineTranslation.Session session=translation.session(lines,readingLanguage,text,starts);translatedSession=session;setReaderStatus(getString(R.string.translation_identifying));
         final long translationAt=SystemClock.elapsedRealtime();translation.inspect(session,new OfflineTranslation.Inspection(){public void ready(){runOnUiThread(()->{if(valid(id)&&translatedSession==session){timing.translationMs=SystemClock.elapsedRealtime()-translationAt;setReaderStatus(getString(R.string.ui_72));playSpokenSequence(id,session,starts,ends,repeatChapter);}});}public void failed(Throwable error){runOnUiThread(()->{if(valid(id))translationFailure(error);});}});
     }
-    void playSpokenSequence(String id,List<String> spoken,List<Integer> starts,List<Integer> ends,int repeatChapter){playSpokenSequence(id,spoken,starts,ends,spoke->finishPlayback(id,spoke ? repeatChapter : -1),Collections.emptySet());}
+    void startCastSpeech(String id) {
+        DlnaCast receiver = cast;
+        if (receiver == null || receiver.device == null) return;
+        DlnaCast.Device target = receiver.device;
+        DlnaSpeech speech = new DlnaSpeech(receiver, () -> !receiver.closed && receiver.device == target,
+                error -> runOnUiThread(() -> {
+                    if (valid(id)) castReadingFailed(error, 0);
+                }));
+        castSpeech = speech;
+        receiver.playback.execute(speech::play);
+    }
+
+    void stopCastSpeech() {
+        if (castSpeech == null) return;
+        DlnaSpeech speech = castSpeech;
+        castSpeech = null;
+        speech.cancel();
+        speech.cast.stop();
+    }
+
+    void castReadingFailed(Throwable error, int message) {
+        stop(false);
+        if (PlaybackService.active != null) PlaybackService.active.parkPaused();
+        if (cast == null) return;
+        cast.playbackFailed(error);
+        if (message != 0) cast.playbackMessage = getString(message);
+        setReaderStatus(cast.playbackMessage);
+    }
+
+    void finishSpokenSequence(String id, int repeatChapter) {
+        if (!valid(id)) return;
+        DlnaSpeech speech = castSpeech;
+        if (speech == null) {
+            finishPlayback(id, repeatChapter);
+            return;
+        }
+        speech.completed = () -> runOnUiThread(() -> {
+            if (!valid(id) || castSpeech != speech) return;
+            castSpeech = null;
+            if (startupTiming != null) startupTiming.completed = true;
+            finishPlayback(id, repeatChapter);
+        });
+    }
+
+    IntFunction<DlnaReadingVideo.Page> castPages(List<Integer> starts, List<Integer> ends) {
+        if (cast == null || !cast.video || chapters.isEmpty()) return null;
+        final List<Chapter> sourceChapters = chapters;
+        final String source = text, bookTitle = book;
+        final boolean nightPage = night;
+        final Locale locale = AppLanguage.locale(this);
+        return index -> {
+            int start = starts.get(index);
+            int low = 0, high = sourceChapters.size();
+            while (low + 1 < high) {
+                int middle = (low + high) >>> 1;
+                if (sourceChapters.get(middle).start <= start) low = middle;
+                else high = middle;
+            }
+            Chapter section = sourceChapters.get(low);
+            return new DlnaReadingVideo.Page(bookTitle, chapterName(section), source,
+                    section.start, section.end, start, ends.get(index), nightPage, locale);
+        };
+    }
+    void playSpokenSequence(String id,List<String> spoken,List<Integer> starts,List<Integer> ends,int repeatChapter){playSpokenSequence(id,spoken,starts,ends,spoke->finishSpokenSequence(id,spoke ? repeatChapter : -1),Collections.emptySet());}
     void playSpokenSequence(String id,List<String> spoken,List<Integer> starts,List<Integer> ends,java.util.function.Consumer<Boolean> completed,Set<String> failedPackages){
         final SpeechStartupTiming timing=startupTiming==null?new SpeechStartupTiming():startupTiming;
-        if(usesSystem()){if(cast!=null&&cast.device!=null){stop();setReaderStatus(getString(R.string.cast_imported_required));return;}SystemSpeaker.Option option=system.find(systemVoiceKey);if(option==null){stop();toast(getString(R.string.ui_73));return;}system.speak(spoken,option,rate,new SystemSpeaker.Listener(){public void sentence(int index){if(speechSentence(id,starts.get(index),ends.get(index)))setReaderStatus(readingStatus(getString(R.string.ui_74)));}public void range(int index,int start,int end){if(readingLanguage.isEmpty()&&valid(id)){position=starts.get(index)+start;showPosition(false);highlight(position,starts.get(index)+end);updateProgress();}}public void done(){if(valid(id))completed.accept(true);}public void failed(){failed(new IOException(getString(R.string.ui_75)));}public void failed(Throwable error){if(valid(id)){if(!readingLanguage.isEmpty())translationFailure(error);else{stop();setReaderStatus(getString(R.string.ui_75));}}}});return;}
-        final String key=systemVoiceKey;final long waitingAt=SystemClock.elapsedRealtime();final boolean warmed=offline instanceof PackageSpeaker&&((PackageSpeaker)offline).ready&&((PackageSpeaker)offline).key.equals(systemVoiceKey)&&((PackageSpeaker)offline).language.equals(voiceLanguage());prepareImported(key,voiceLanguage(),()->{if(!valid(id))return;int preparedBefore=timing.preparedClips;timing.warmModel=warmed;timing.modelWaitMs=SystemClock.elapsedRealtime()-waitingAt;timing.modelInitMs=((PackageSpeaker)offline).loadMillis;offline.cast=cast;offline.speakSequence(spoken,0,rate,new OfflineSpeaker.SequenceListener(){public void buffering(int ready){if(valid(id))setReaderStatus(getString(R.string.buffer_count,ready));}public void sentence(int index){if(speechSentence(id,starts.get(index),ends.get(index)))setReaderStatus(readingStatus(getString(R.string.vp_reading)));}public void done(){if(valid(id))completed.accept(timing.preparedClips>preparedBefore);}public void failed(Throwable error){if(valid(id)){if(cast!=null&&cast.device!=null){stop(false);if(PlaybackService.active!=null)PlaybackService.active.parkPaused();cast.playbackFailed(error);setReaderStatus(getString(R.string.cast_playback_failed));}else if(!readingLanguage.isEmpty())translationFailure(error);else{stop();setReaderStatus(getString(R.string.vp_error_invalid));}}}},timing);},error->{
+        final DlnaSpeech remote = castSpeech;
+        if (usesSystem()) {
+            SystemSpeaker.Option option = system.find(systemVoiceKey);
+            if (option == null) { stop(); toast(getString(R.string.ui_73)); return; }
+            SystemSpeaker.Listener listener = new SystemSpeaker.Listener() {
+                public void sentence(int index) {
+                    if (speechSentence(id, starts.get(index), ends.get(index))) {
+                        if (timing.audioStartedAt == 0) timing.audioStartedAt = SystemClock.elapsedRealtime();
+                        setReaderStatus(readingStatus(getString(R.string.ui_74)));
+                    }
+                }
+
+                public void range(int index, int start, int end) {
+                    if (readingLanguage.isEmpty() && valid(id)) {
+                        position = starts.get(index) + start;
+                        showPosition(false);
+                        highlight(position, starts.get(index) + end);
+                        updateProgress();
+                    }
+                }
+
+                public void done() { if (valid(id)) completed.accept(true); }
+                public void failed() { failed(new IOException(getString(R.string.ui_75))); }
+                public void failed(Throwable error) {
+                    if (!valid(id)) return;
+                    if (remote != null) castReadingFailed(error, R.string.cast_system_voice_failed);
+                    else if (!readingLanguage.isEmpty()) translationFailure(error);
+                    else { stop(); setReaderStatus(getString(R.string.ui_75)); }
+                }
+            };
+            if (remote == null) system.speak(spoken, option, rate, listener);
+            else system.speakCast(spoken, option, rate, remote, castPages(starts, ends), listener);
+            return;
+        }
+        final String key=systemVoiceKey;final long waitingAt=SystemClock.elapsedRealtime();final boolean warmed=offline instanceof PackageSpeaker&&((PackageSpeaker)offline).ready&&((PackageSpeaker)offline).key.equals(systemVoiceKey)&&((PackageSpeaker)offline).language.equals(voiceLanguage());prepareImported(key,voiceLanguage(),()->{if(!valid(id))return;int preparedBefore=timing.preparedClips;timing.warmModel=warmed;timing.modelWaitMs=SystemClock.elapsedRealtime()-waitingAt;timing.modelInitMs=((PackageSpeaker)offline).loadMillis;offline.speakSequence(spoken,0,rate,new OfflineSpeaker.SequenceListener(){public void buffering(int ready){if(valid(id))setReaderStatus(getString(R.string.buffer_count,ready));}public void sentence(int index){if(speechSentence(id,starts.get(index),ends.get(index)))setReaderStatus(readingStatus(getString(R.string.vp_reading)));}public void done(){if(valid(id))completed.accept(timing.preparedClips>preparedBefore);}public void failed(Throwable error){if(valid(id)){if(remote!=null)castReadingFailed(error,0);else if(!readingLanguage.isEmpty())translationFailure(error);else{stop();setReaderStatus(getString(R.string.vp_error_invalid));}}}},timing,remote,remote==null?null:castPages(starts,ends));},error->{
             if(!valid(id))return;
             android.util.Log.w("VoiceTxtOffline","Cannot load reading voice "+key,error);
             if(readingLanguage.isEmpty()){
@@ -212,14 +311,14 @@ public class MainActivity extends Activity {
         });
     }
     void playOriginalSequence(String id,List<String> lines,List<Integer> starts,List<Integer> ends,int repeatChapter,int from,boolean spoke,Set<String> failedPackages){
-        if(!valid(id))return;if(from>=lines.size()){finishPlayback(id,spoke ? repeatChapter : -1);return;}
-        if(originalPlanner==null)originalPlanner=new OriginalVoicePlanner(translation.identifier);final OriginalVoicePlanner planner=originalPlanner;final String previous=voiceLanguage();setReaderStatus(getString(R.string.translation_identifying));
+        if(!valid(id))return;if(from>=lines.size()){finishSpokenSequence(id,spoke ? repeatChapter : -1);return;}
+        if(originalPlanner==null)originalPlanner=new OriginalVoicePlanner(translation.identifier);final OriginalVoicePlanner planner=originalPlanner;final String previous=voiceLanguage();if(castSpeech==null||!castSpeech.cast.remotePlaying)setReaderStatus(getString(R.string.translation_identifying));
         translation.analysis.execute(()->{
             try{
                 OriginalVoicePlanner.Batch batch=planner.plan(lines,from,previous,()->valid(id));
                 runOnUiThread(()->{
                     if(!valid(id))return;
-                    position=starts.get(from);
+                    if(castSpeech==null)position=starts.get(from);
                     if(!batch.language.equals(originalVoiceLanguage)){
                         originalVoiceLanguage=batch.language;
                         systemVoiceKey=readingPrefs.getString(readingVoicePreference(batch.language),"");

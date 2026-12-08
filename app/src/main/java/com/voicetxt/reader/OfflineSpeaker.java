@@ -5,7 +5,9 @@ import android.media.*;
 import android.os.*;
 import com.k2fsa.sherpa.onnx.*;
 import java.io.*;
+import java.util.ArrayList;
 import java.util.concurrent.*;
+import java.util.function.IntFunction;
 
 /** Serializes native inference and audio ownership; all UI callbacks run on the main thread. */
 class OfflineSpeaker {
@@ -27,7 +29,6 @@ class OfflineSpeaker {
     volatile boolean closed=false;
     volatile boolean detailedUpdates=true;
     volatile AudioTrack track;
-    volatile DlnaCast cast;
     OfflineTts engine,flowEngine;
     GeneratedAudio generate(String text,int voice,float speed,CancelCallback callback){try(CpuWork lease=new CpuWork(context)){return engineFor(voice).generateWithCallback(text,speakerFor(voice),speed,callback);}}
     OfflineTts engineFor(int speaker){return speaker==1000?flowEngine:engine;}
@@ -71,6 +72,10 @@ class OfflineSpeaker {
     volatile SpeechStartupTiming lastTiming;
     void speakSequence(java.util.List<String> sentences,int voice,float speed,SequenceListener listener){speakSequence(sentences,voice,speed,listener,new SpeechStartupTiming());}
     void speakSequence(java.util.List<String> sentences,int voice,float speed,SequenceListener listener,SpeechStartupTiming timing){
+        speakSequence(sentences,voice,speed,listener,timing,null,null);
+    }
+    void speakSequence(java.util.List<String> sentences,int voice,float speed,SequenceListener listener,SpeechStartupTiming timing,
+                       DlnaSpeech castSpeech, IntFunction<DlnaReadingVideo.Page> videoPages){
         stop();if(closed)return;final int request=epoch;lastTiming=timing;
         ArrayBlockingQueue<Clip> queue=new ArrayBlockingQueue<>(6);SpeechStartupBuffer startup=new SpeechStartupBuffer();
         java.util.concurrent.atomic.AtomicBoolean finished=new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -94,22 +99,29 @@ class OfflineSpeaker {
             long duration=(long)pcm.length*1000/data.getSampleRate();timing.synthesisMs+=synthesis;timing.preparedAudioMs+=duration;timing.preparedClips++;
             if(timing.firstPreparedAt==0){timing.firstChunkMs=generated-began;timing.firstSynthesisMs=synthesis;timing.firstTextMs=synthesisAt-began;timing.firstPreparedAt=generated;}
             startup.prepared(value.length(),generated-began,duration,generated);
+            if(castSpeech!=null){
+                int index=i;
+                DlnaReadingVideo.Page page=videoPages==null?null:videoPages.apply(index);
+                castSpeech.add(new DlnaReadingVideo.Segment(index,pcm,data.getSampleRate(),page),()->main.post(()->{
+                    if(castSpeech.current()){
+                        if(timing.audioStartedAt==0)timing.audioStartedAt=SystemClock.elapsedRealtime();
+                        listener.sentence(index);
+                    }
+                }),()->current(request));
+                continue;
+            }
             Clip clip=new Clip(i,data.getSampleRate(),pcm);while(current(request)&&!queue.offer(clip,250,TimeUnit.MILLISECONDS)){}
             final int ready=queue.size();if(i<3)main.post(()->{if(current(request)&&timing.audioStartedAt==0)listener.buffering(ready);});
-        }}catch(Throwable error){failure.set(error);}finally{finished.set(true);}});
-        playback.execute(()->playSequence(request,queue,finished,failure,listener,startup,timing));
+        }}catch(Throwable error){failure.set(error);}finally{
+            finished.set(true);
+            if(castSpeech!=null)main.post(()->{
+                if(!current(request)||!castSpeech.current())return;
+                if(failure.get()!=null)listener.failed(failure.get());else listener.done();
+            });
+        }});
+        if(castSpeech==null)playback.execute(()->playSequence(request,queue,finished,failure,listener,startup,timing));
     }
     void playSequence(int request,ArrayBlockingQueue<Clip> queue,java.util.concurrent.atomic.AtomicBoolean finished,java.util.concurrent.atomic.AtomicReference<Throwable> failure,SequenceListener listener,SpeechStartupBuffer startup,SpeechStartupTiming timing){
-        final DlnaCast remote=cast;
-        if(remote!=null&&remote.device!=null){
-            try{while(current(request)){
-                Clip clip=queue.poll(250,TimeUnit.MILLISECONDS);
-                if(clip==null){if(finished.get()){if(failure.get()!=null)throw failure.get();timing.completed=true;main.post(()->{if(current(request))listener.done();});return;}continue;}
-                final int index=clip.index;
-                remote.play(clip.pcm,clip.rate,()->current(request),()->main.post(()->{if(current(request))listener.sentence(index);}));
-            }}catch(Throwable error){main.post(()->{if(current(request)){stop();listener.failed(error);}});}finally{android.util.Log.i("VoicePlaybackTiming",timing.json().toString());}
-            return;
-        }
         AudioTrack audio=null;Handler ticker=new Handler(Looper.getMainLooper());ConcurrentLinkedQueue<Cue> cues=new ConcurrentLinkedQueue<>();
         try{
             long buffered=0;int readyCount=0;
@@ -144,7 +156,7 @@ class OfflineSpeaker {
         }catch(Throwable error){main.post(()->{if(current(request))listener.failed(error);});}finally{ticker.removeCallbacksAndMessages(null);if(!timing.completed)timing.cancelled=true;android.util.Log.i("VoicePlaybackTiming",timing.json().toString());if(audio!=null){if(track==audio)track=null;try{audio.release();}catch(Exception ignored){}}}
     }
     boolean current(int request){return !closed&&request==epoch;}
-    void cancelPlayback(){epoch++;if(cast!=null)cast.stop();AudioTrack audio=track;if(audio!=null){try{audio.pause();audio.flush();audio.stop();}catch(Exception ignored){}}}
+    void cancelPlayback(){epoch++;AudioTrack audio=track;if(audio!=null){try{audio.pause();audio.flush();audio.stop();}catch(Exception ignored){}}}
     void stop(){cancelPlayback();prefetchKey="";prefetched=null;worker.getQueue().clear();}
     void close(){stop();closed=true;worker.execute(()->{if(engine!=null){engine.release();engine=null;}if(flowEngine!=null){flowEngine.release();flowEngine=null;}});worker.shutdown();playback.shutdown();}
 }

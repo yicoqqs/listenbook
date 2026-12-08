@@ -1,6 +1,5 @@
 package com.voicetxt.reader;
 
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -9,11 +8,8 @@ import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
 import android.view.*;
 import android.widget.*;
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
-import android.provider.Settings;
 
-/** System screen mirroring and in-app DLNA are separate routes, not connection states. */
+/** Device selection and playback controls for DLNA listening. */
 final class CastMenu {
     static int dp(MainActivity a,float n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     static GradientDrawable rounded(MainActivity a,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(a,radius));return d;}
@@ -27,8 +23,16 @@ final class CastMenu {
         TextView caption=text(a,subtitle,13,a.night?0xffb7bac4:a.GRAY);caption.setLineSpacing(dp(a,3),1);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(a,18);panel.addView(caption,cp);
         fill.accept(dialog,panel);ScrollView scroll=new ScrollView(a);scroll.setFillViewport(false);scroll.addView(panel);dialog.setContentView(scroll);dialog.setCanceledOnTouchOutside(true);
         Window window=dialog.getWindow();window.setBackgroundDrawableResource(android.R.color.transparent);window.setGravity(Gravity.BOTTOM);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.38f);dialog.show();
-        int width=a.getResources().getDisplayMetrics().widthPixels;int height=a.getWindow().getDecorView().getHeight();int maxHeight=Math.max(dp(a,220),(int)(height*.88f));panel.measure(View.MeasureSpec.makeMeasureSpec(Math.min(width,dp(a,560)),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));window.setLayout(Math.min(width,dp(a,560)),Math.min(panel.getMeasuredHeight(),maxHeight));
+        resize(a,dialog,panel);
         return dialog;
+    }
+    static void resize(MainActivity reader, Dialog dialog, LinearLayout panel) {
+        int width = Math.min(reader.getResources().getDisplayMetrics().widthPixels, dp(reader, 560));
+        int height = reader.getWindow().getDecorView().getHeight();
+        int maxHeight = Math.max(dp(reader, 220), (int)(height * .88f));
+        panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        dialog.getWindow().setLayout(width, Math.min(panel.getMeasuredHeight(), maxHeight));
     }
     static void choice(MainActivity a,LinearLayout panel,String title,String subtitle,int icon,Runnable action){
         LinearLayout card=new LinearLayout(a);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(dp(a,16),dp(a,18),dp(a,12),dp(a,18));card.setMinimumHeight(dp(a,98));card.setBackground(new RippleDrawable(ColorStateList.valueOf(a.night?0x22ffffff:0x11000000),rounded(a,a.night?0xff30333b:0xfff7f7f9,16),null));
@@ -37,30 +41,10 @@ final class CastMenu {
         TextView arrow=text(a,"›",26,a.night?0xff9296a1:0xffb0b2bb);card.addView(arrow);LinearLayout.LayoutParams row=new LinearLayout.LayoutParams(-1,-2);row.bottomMargin=dp(a,12);panel.addView(card,row);card.setFocusable(true);card.setContentDescription(title+". "+subtitle);card.setOnClickListener(v->action.run());
     }
     static void show(MainActivity reader){
-        sheet(reader,reader.getString(R.string.cast_sheet_title),reader.getString(R.string.cast_sheet_subtitle),(dialog,panel)->{
-            choice(reader,panel,reader.getString(R.string.cast_mirror_short),reader.getString(R.string.cast_mirror_summary),R.drawable.reader_cast,()->{dialog.dismiss();mirrorHelp(reader);});
-            String description=reader.cast!=null&&reader.cast.device!=null?reader.getString(R.string.cast_connected,reader.cast.device.name):reader.getString(R.string.cast_dlna_summary);
-            choice(reader,panel,reader.getString(R.string.cast_dlna),description,R.drawable.player_order,()->{dialog.dismiss();if(reader.cast==null||reader.cast.closed)reader.cast=new DlnaCast(reader);reader.cast.show();});
-        });
-    }
-    static void mirrorHelp(MainActivity reader){
-        boolean switching=reader.cast!=null&&reader.cast.device!=null;
-        sheet(reader,reader.getString(R.string.cast_mirror_short),reader.getString(R.string.cast_mirror_intro),(dialog,panel)->{
-            String[] steps={reader.getString(R.string.cast_step_receiver),reader.getString(R.string.cast_step_select),reader.getString(R.string.cast_step_return)};
-            for(int i=0;i<steps.length;i++){LinearLayout row=new LinearLayout(reader);row.setGravity(Gravity.CENTER_VERTICAL);TextView number=text(reader,String.valueOf(i+1),13,reader.RED);number.setGravity(Gravity.CENTER);number.setTypeface(null,Typeface.BOLD);number.setBackground(rounded(reader,reader.night?0xff49322f:0xffffeae5,16));row.addView(number,new LinearLayout.LayoutParams(dp(reader,30),dp(reader,30)));TextView step=text(reader,steps[i],15,reader.night?0xffe3e2de:reader.INK);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,-2,1);sp.setMargins(dp(reader,12),dp(reader,10),0,dp(reader,10));row.addView(step,sp);panel.addView(row);}
-            TextView note=text(reader,reader.getString(switching?R.string.cast_switch_note:R.string.cast_mirror_note),13,reader.night?0xffb7bac4:reader.GRAY);note.setPadding(0,dp(reader,14),0,dp(reader,22));panel.addView(note);
-            TextView connect=text(reader,reader.getString(R.string.cast_open_settings),16,Color.WHITE);connect.setTypeface(null,Typeface.BOLD);connect.setGravity(Gravity.CENTER);connect.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22ffffff),rounded(reader,reader.RED,14),null));panel.addView(connect,new LinearLayout.LayoutParams(-1,dp(reader,52)));connect.setOnClickListener(v->{dialog.dismiss();if(openSettings(reader)&&reader.cast!=null){reader.stop();reader.cast.close();reader.cast=null;if(reader.offline!=null)reader.offline.cast=null;}});
-        });
-    }
-    static boolean openSettings(MainActivity reader){
-        // OEMs expose different settings pages. Try the dedicated pages first.
-        for(String action:new String[]{Settings.ACTION_CAST_SETTINGS,"android.settings.WIFI_DISPLAY_SETTINGS"}){
-            try{reader.startActivity(new Intent(action));return true;}
-            catch(ActivityNotFoundException|SecurityException unavailable){/* Try the next supported page. */}
+        if (reader.cast == null || reader.cast.closed) {
+            reader.cast = new DlnaCast(reader);
         }
-        new AlertDialog.Builder(reader).setTitle(R.string.cast_mirror)
-                .setMessage(R.string.cast_mirror_unavailable)
-                .setPositiveButton(android.R.string.ok,null).show();return false;
+        reader.cast.show();
     }
     private CastMenu(){}
 }

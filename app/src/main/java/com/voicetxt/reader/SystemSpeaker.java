@@ -2,8 +2,12 @@ package com.voicetxt.reader;
 import android.content.Context;
 import android.os.*;
 import android.speech.tts.*;
+import java.io.File;
+import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntFunction;
 
 /** Uses only installed Android TTS engines; voice availability remains engine-owned. */
 final class SystemSpeaker {
@@ -15,7 +19,7 @@ final class SystemSpeaker {
     final LinkedHashMap<String,TextToSpeech> engineClients=new LinkedHashMap<>();
     final ArrayList<TextToSpeech> engines=new ArrayList<>();final ArrayList<Option> options=new ArrayList<>();
     final ThreadPoolExecutor preparation=new ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,new LinkedBlockingQueue<Runnable>());
-    volatile boolean initialized=false;int pending=0;boolean closed=false;volatile int epoch=0;Runnable changed;
+    volatile boolean initialized=false;int pending=0;volatile boolean closed=false;volatile int epoch=0;Runnable changed;
     SystemSpeaker(Context c){context=c.getApplicationContext();}
     static boolean allowedEngine(String name){return name!=null&&!name.toLowerCase(Locale.ROOT).contains("google");}
     void init(Runnable callback){changed=callback;android.content.pm.PackageManager pm=context.getPackageManager();List<android.content.pm.ResolveInfo> services=pm.queryIntentServices(new android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE),0);LinkedHashMap<String,String> found=new LinkedHashMap<>();for(android.content.pm.ResolveInfo service:services)if(service.serviceInfo!=null&&allowedEngine(service.serviceInfo.packageName))found.put(service.serviceInfo.packageName,String.valueOf(service.loadLabel(pm)));pending=found.size();if(pending==0){initialized=true;main.post(()->{if(!closed)changed.run();});return;}for(Map.Entry<String,String> engine:found.entrySet())load(engine.getKey(),engine.getValue());}
@@ -32,5 +36,103 @@ final class SystemSpeaker {
         for(int i=0;i<Math.min(3,lines.size());i++)enqueue.run();
     }
     void stop(){epoch++;preparation.getQueue().clear();for(TextToSpeech t:engines)if(t!=null)t.stop();}
+
+    void speakCast(List<String> lines, Option option, float speed, DlnaSpeech cast,
+            IntFunction<DlnaReadingVideo.Page> pages, Listener callback) {
+        try {
+            FileSynthesis synthesis = prepareCast(option, speed);
+            preparation.execute(() -> {
+                try {
+                    for (int i = 0; i < lines.size() && cast.current(); i++) {
+                        int index = i;
+                        CastPcm pcm = synthesis.render(lines.get(index), cast::current);
+                        DlnaReadingVideo.Page page = pages == null ? null : pages.apply(index);
+                        cast.add(new DlnaReadingVideo.Segment(index, pcm.samples, pcm.rate, page),
+                                () -> main.post(() -> callback.sentence(index)), cast::current);
+                    }
+                    if (cast.current()) main.post(callback::done);
+                } catch (Exception error) {
+                    if (cast.current()) main.post(() -> callback.failed(error));
+                }
+            });
+        } catch (IOException error) {
+            callback.failed(error);
+        }
+    }
+
+    FileSynthesis prepareCast(Option option, float speed) throws IOException {
+        stop();
+        TextToSpeech tts = option.tts;
+        if (tts.setVoice(option.voice) != TextToSpeech.SUCCESS || tts.setSpeechRate(speed) != TextToSpeech.SUCCESS) {
+            throw new IOException("Could not configure the selected system voice");
+        }
+        FileSynthesis synthesis = new FileSynthesis(tts, epoch);
+        if (tts.setOnUtteranceProgressListener(synthesis.listener) != TextToSpeech.SUCCESS) {
+            throw new IOException("Could not listen for system voice synthesis");
+        }
+        return synthesis;
+    }
+
+    final class FileSynthesis {
+        private final TextToSpeech tts;
+        private final int request;
+        private int next;
+        private volatile Job pendingJob;
+
+        final UtteranceProgressListener listener = new UtteranceProgressListener() {
+            @Override public void onStart(String id) {}
+            @Override public void onDone(String id) { complete(id, TextToSpeech.SUCCESS); }
+            @Override public void onError(String id) { complete(id, TextToSpeech.ERROR); }
+            @Override public void onError(String id, int code) { complete(id, code); }
+            @Override public void onStop(String id, boolean interrupted) { complete(id, TextToSpeech.ERROR); }
+        };
+
+        FileSynthesis(TextToSpeech tts, int request) {
+            this.tts = tts;
+            this.request = request;
+        }
+
+        private void complete(String id, int result) {
+            Job job = pendingJob;
+            if (job != null && job.id.equals(id)) {
+                job.result = result;
+                job.finished.countDown();
+            }
+        }
+
+        CastPcm render(String text, BooleanSupplier current) throws Exception {
+            if (closed || epoch != request || !current.getAsBoolean()) throw new CancellationException();
+            File wave = File.createTempFile("cast-system-voice-", ".wav", context.getCacheDir());
+            Job job = new Job("cast:" + request + ":" + next++);
+            pendingJob = job;
+            try {
+                if (tts.synthesizeToFile(text, new Bundle(), wave, job.id) != TextToSpeech.SUCCESS) {
+                    throw new IOException("System voice could not start file synthesis");
+                }
+                long deadline = SystemClock.elapsedRealtime() + 30000;
+                while (!job.finished.await(100, TimeUnit.MILLISECONDS)) {
+                    if (closed || epoch != request || !current.getAsBoolean()) throw new CancellationException();
+                    if (SystemClock.elapsedRealtime() >= deadline) {
+                        tts.stop();
+                        throw new IOException("System voice synthesis timed out");
+                    }
+                }
+                if (closed || epoch != request || !current.getAsBoolean()) throw new CancellationException();
+                if (job.result != TextToSpeech.SUCCESS) throw new IOException("System voice synthesis failed: " + job.result);
+                return CastPcm.readWave(wave);
+            } finally {
+                pendingJob = null;
+                wave.delete();
+            }
+        }
+    }
+
+    private static final class Job {
+        final String id;
+        final CountDownLatch finished = new CountDownLatch(1);
+        volatile int result = TextToSpeech.ERROR;
+        Job(String id) { this.id = id; }
+    }
+
     void close(){stop();closed=true;preparation.shutdownNow();for(TextToSpeech t:engines)if(t!=null)t.shutdown();engines.clear();}
 }

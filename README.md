@@ -1,6 +1,6 @@
 # 我爱听书
 
-Android 文本阅读、语音朗读和离线翻译应用。包名 `com.voicetxt.reader`，版本 1.0.1（3），arm64-v8a，最低 Android 8.0。
+Android 文本阅读、语音朗读和离线翻译应用。包名 `com.voicetxt.reader`，版本 1.0.3（5），arm64-v8a，最低 Android 8.0。
 
 ## 构建
 

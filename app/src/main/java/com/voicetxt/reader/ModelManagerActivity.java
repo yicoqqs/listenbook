@@ -1,6 +1,7 @@
 package com.voicetxt.reader;
 
 import android.app.*;import android.content.*;import android.os.*;import android.graphics.*;import android.graphics.drawable.GradientDrawable;import android.view.*;import android.widget.*;import com.google.android.gms.tasks.*;import java.util.*;
+import android.content.pm.PackageManager;
 
 /** One multilingual model, using the same red accents and soft cards as the reader. */
 public class ModelManagerActivity extends Activity {
@@ -21,7 +22,46 @@ public class ModelManagerActivity extends Activity {
     void render(){root=vertical();root.setBackgroundColor(0xfff8f8f8);setContentView(root);getWindow().setStatusBarColor(Color.WHITE);getWindow().setNavigationBarColor(0xfff8f8f8);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);root.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});root.requestApplyInsets();
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(6),dp(4),dp(18),dp(4));top.setBackgroundColor(Color.WHITE);root.addView(top);TextView back=text("‹",32,INK);back.setGravity(Gravity.CENTER);back.setContentDescription(getString(R.string.models_back));top.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));back.setOnClickListener(v->onBackPressed());TextView heading=text(getString(home?R.string.models_my:R.string.models_title),20,INK);heading.setTypeface(null,Typeface.BOLD);top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=vertical();body.setPadding(dp(18),dp(20),dp(18),dp(24));scroll.addView(body);usage=null;count=null;error=null;wifi=null;primary=null;progress=null;legacy=null;
-        if(home){LinearLayout intro=card();title(intro,getString(R.string.app_name),24);TextView caption=text(getString(R.string.speech_home_hint),13,GRAY);caption.setPadding(0,dp(10),0,0);intro.addView(caption);LinearLayout entry=card();title(entry,getString(R.string.models_title)+"  ›",18);count=text("",13,GRAY);count.setPadding(0,dp(8),0,0);entry.addView(count);entry.setMinimumHeight(dp(88));entry.setOnClickListener(v->{home=false;render();});LinearLayout voices=card();title(voices,getString(R.string.speech_title)+"  ›",18);TextView hint=text(getString(R.string.speech_intro),13,GRAY);hint.setPadding(0,dp(8),0,0);voices.addView(hint);voices.setOnClickListener(v->startActivity(new Intent(this,OfflineVoicesActivity.class)));update();return;}
+        if (home) {
+            LinearLayout intro = card();
+            LinearLayout titleRow = new LinearLayout(this);
+            titleRow.setGravity(Gravity.CENTER_VERTICAL);
+            intro.addView(titleRow);
+            TextView appName = text(getString(R.string.app_name), 24, INK);
+            appName.setTypeface(null, Typeface.BOLD);
+            titleRow.addView(appName, new LinearLayout.LayoutParams(0, -2, 1));
+            try {
+                String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                if (version != null && !version.isEmpty()) {
+                    TextView label = text(getString(R.string.models_app_version, version), 13, INK);
+                    LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-2, -2);
+                    layout.setMarginStart(dp(12));
+                    titleRow.addView(label, layout);
+                }
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // The version is presented only when the installed package reports one.
+            }
+            TextView caption = text(getString(R.string.speech_home_hint), 13, GRAY);
+            caption.setPadding(0, dp(10), 0, 0);
+            intro.addView(caption);
+
+            LinearLayout entry = card();
+            title(entry, getString(R.string.models_title) + "  ›", 18);
+            count = text("", 13, GRAY);
+            count.setPadding(0, dp(8), 0, 0);
+            entry.addView(count);
+            entry.setMinimumHeight(dp(88));
+            entry.setOnClickListener(v -> { home = false; render(); });
+
+            LinearLayout voices = card();
+            title(voices, getString(R.string.speech_title) + "  ›", 18);
+            TextView hint = text(getString(R.string.speech_intro), 13, GRAY);
+            hint.setPadding(0, dp(8), 0, 0);
+            voices.addView(hint);
+            voices.setOnClickListener(v -> startActivity(new Intent(this, OfflineVoicesActivity.class)));
+            update();
+            return;
+        }
         LinearLayout model=card();TextView badge=text("HY-MT1.5",24,RED);badge.setTypeface(null,Typeface.BOLD);model.addView(badge);TextView variant=text("1.8B · 1.25-bit",13,GRAY);variant.setPadding(0,dp(4),0,dp(14));model.addView(variant);TextView intro=text(getString(R.string.hy_intro),14,INK);intro.setLineSpacing(dp(3),1.1f);model.addView(intro);usage=text("",13,GRAY);usage.setPadding(0,dp(14),0,dp(5));model.addView(usage);count=text("",14,INK);model.addView(count);error=text("",13,RED);error.setPadding(0,dp(8),0,0);model.addView(error);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(RED));progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(RED));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(4));pp.topMargin=dp(15);model.addView(progress,pp);
         LinearLayout actions=new LinearLayout(this);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(16);model.addView(actions,ap);primary=button(actions,getString(R.string.models_download),true);importButton=button(actions,getString(R.string.hy_import),false);primary.setOnClickListener(v->action());importButton.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(pick,91);});cancel=text(getString(R.string.ui_94),13,RED);cancel.setGravity(Gravity.CENTER);cancel.setMinHeight(dp(44));model.addView(cancel);cancel.setOnClickListener(v->store.cancel());

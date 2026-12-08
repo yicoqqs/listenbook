@@ -52,13 +52,50 @@ final class VoicePackages {
         if(total>VoiceArchive.MAX_ARCHIVE)throw new IOException("large");if(staging.getUsableSpace()<128L*1024*1024)throw new IOException("storage");if(!root.mkdirs())throw new IOException("storage");MessageDigest digest=MessageDigest.getInstance("SHA-256");
         try(InputStream input=source.open();FileOutputStream output=new FileOutputStream(archive)){if(input==null)throw new IOException("invalid");byte[] buffer=new byte[65536];int n;while((n=input.read(buffer))!=-1){checkCancelled();transferred+=n;if(transferred>VoiceArchive.MAX_ARCHIVE)throw new IOException("large");output.write(buffer,0,n);digest.update(buffer,0,n);if(SystemClock.elapsedRealtime()-lastNotice>200){lastNotice=SystemClock.elapsedRealtime();notifyChanged();}}output.getFD().sync();}
         if(total>=0&&transferred!=total)throw new IOException("download");String hash=hex(digest.digest());synchronized(this){for(VoiceModel pack:models.values())if(pack.digest.equals(hash)){if(!language.isEmpty()&&!pack.supports(language))throw new IOException("language");throw new IOException("duplicate");}}
-        checkCancelled();phase("extract");new VoiceArchive(root,this::checkCancelled).extract(archive);checkCancelled();phase("validate");VoiceModel pack=VoiceModel.inspect(root,title.replaceFirst("(?i)\\.(tar\\.bz2|tar\\.gz|tgz|zip|tar)$",""),language);pack.digest=hash;String detected=language.isEmpty()?pack.languages.iterator().next():language;jobLanguage=detected;write(pack);probe(pack,detected);checkCancelled();write(pack);
+        checkCancelled();phase("extract");new VoiceArchive(root,this::checkCancelled).extract(archive);checkCancelled();phase("validate");VoiceModel pack=VoiceModel.inspect(root,title.replaceFirst("(?i)\\.(tar\\.bz2|tar\\.gz|tgz|zip|tar)$",""),language);pack.digest=hash;String detected=language.isEmpty()?pack.languages.iterator().next():language;jobLanguage=detected;write(pack);probeForImport(pack,detected);checkCancelled();write(pack);
         File destination=new File(installed,id);if(!root.renameTo(destination))throw new IOException("storage");pack.directory=destination;synchronized(this){models.put(id,pack);}lastInstalled=id;phase="done";error="";
     }catch(Exception failure){lastFailure=failure;error=errorCode(failure);if(connection!=null&&phase.equals("download")&&error.equals("invalid"))error="download";phase="failed";}finally{if(connection!=null)connection.disconnect();try{deleteTree(root,staging);}catch(IOException ignored){}archive.delete();busy=false;notifyChanged();}}
     static String hex(byte[] bytes){StringBuilder result=new StringBuilder();for(byte value:bytes)result.append(String.format(Locale.ROOT,"%02x",value&255));return result.toString();}
     static String errorCode(Exception failure){if(failure instanceof SocketTimeoutException||failure instanceof UnknownHostException||failure instanceof ConnectException||failure instanceof javax.net.ssl.SSLException)return "download";for(Throwable cause=failure;cause!=null;cause=cause.getCause()){String message=cause.getMessage();if(message!=null&&message.contains("Type Error:")&&message.contains("tensor(float16)"))return "model_graph";}String code=failure.getMessage();return Arrays.asList("cancelled","url","download","large","storage","invalid","archive","incomplete","unsupported","unknown_language","language","duplicate","in_use").contains(code)?code:"invalid";}
     void finishFailure(Exception failure){error=errorCode(failure);phase="failed";busy=false;notifyChanged();}
     static void write(VoiceModel pack)throws Exception{try(FileOutputStream output=new FileOutputStream(new File(pack.directory,"installed.json"))){output.write(pack.json().toString().getBytes(StandardCharsets.UTF_8));output.getFD().sync();}}
+
+    private void probeForImport(VoiceModel pack, String language) throws Exception {
+        try {
+            probe(pack, language);
+        } catch (IOException original) {
+            checkCancelled();
+            Throwable detail = original.getCause();
+            if (!"vits".equals(pack.type) || detail == null || detail.getMessage() == null ||
+                    !detail.getMessage().startsWith("engine initialization:")) {
+                throw original;
+            }
+            File source = pack.file(pack.model);
+            File converted = File.createTempFile("fp32-", ".onnx", pack.directory);
+            try {
+                if (!OnnxFloat32.convert(source, converted, this::checkCancelled)) throw original;
+                checkCancelled();
+                // The archive digest and the package-relative model path still identify this import.
+                if (!converted.renameTo(source)) throw new IOException("storage");
+            } catch (IOException error) {
+                checkCancelled();
+                if (error != original && !"storage".equals(error.getMessage())) {
+                    original.addSuppressed(error);
+                    throw original;
+                }
+                throw error;
+            } finally {
+                converted.delete();
+            }
+            try {
+                probe(pack, language);
+            } catch (Exception retry) {
+                retry.addSuppressed(original);
+                throw retry;
+            }
+        }
+    }
+
     void probe(VoiceModel pack,String language)throws Exception{
         CountDownLatch completed=new CountDownLatch(1);final Bundle[] result={null};final boolean[] bound={false};
         ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName name,IBinder binder){try{Messenger remote=new Messenger(binder);Message message=Message.obtain();Bundle input=new Bundle();input.putString("id",pack.id);input.putString("language",language);message.setData(input);message.replyTo=new Messenger(new Handler(Looper.getMainLooper(),reply->{result[0]=reply.getData();completed.countDown();return true;}));remote.send(message);}catch(RemoteException error){completed.countDown();}}public void onServiceDisconnected(ComponentName name){completed.countDown();}public void onNullBinding(ComponentName name){completed.countDown();}public void onBindingDied(ComponentName name){completed.countDown();}};
