@@ -9,6 +9,7 @@ final class PackageSpeaker extends OfflineSpeaker {
   static final Object INITIALIZATION_LOCK = new Object();
   final VoicePackages packages;
   final VoicePackages.Selection selection;
+  final int threads;
   final String language, key;
   volatile boolean ready, loading;
   volatile long loadMillis;
@@ -18,7 +19,12 @@ final class PackageSpeaker extends OfflineSpeaker {
   final ArrayList<Init> initializationCallbacks = new ArrayList<>();
 
   PackageSpeaker(Context context, VoicePackages.Selection selection, String language) {
+    this(context, selection, language, 2);
+  }
+
+  PackageSpeaker(Context context, VoicePackages.Selection selection, String language, int threads) {
     super(context);
+    this.threads = threads;
     packages = VoicePackages.get(context);
     this.selection = selection;
     this.language = language;
@@ -48,7 +54,7 @@ final class PackageSpeaker extends OfflineSpeaker {
               loadCount++;
               packages.acquire(selection.pack.id);
               leased = true;
-              engine = selection.pack.createEngine();
+              engine = selection.pack.createEngine(threads);
               if (engine.sampleRate() != selection.pack.sampleRate
                   || selection.speaker >= Math.max(1, engine.numSpeakers()))
                 throw new IllegalArgumentException("invalid");

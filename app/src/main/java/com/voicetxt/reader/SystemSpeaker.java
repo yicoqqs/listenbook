@@ -391,13 +391,24 @@ final class SystemSpeaker {
               for (int i = 0; i < lines.size() && cast.current(); i++) {
                 int index = i;
                 String value = lines.get(index);
-                CastPcm pcm = AudioCache.read(AudioCache.file(context, option.key, speed, value));
-                if (pcm == null) pcm = synthesis.render(value, cast::current);
+                File file = AudioCache.file(context, option.key, speed, value);
+                CastPcm pcm = AudioCache.read(file);
+                boolean cached = pcm != null;
+                if (!cached) {
+                  pcm = synthesis.render(value, cast::current);
+                  if (cast.video && cast.current()) {
+                    try {
+                      AudioCache.put(context, file, pcm);
+                    } catch (IOException ignored) {
+                      // A full cache must not interrupt a successfully synthesized sentence.
+                    }
+                  }
+                }
                 DlnaReadingVideo.Page page = pages == null ? null : pages.apply(index);
                 cast.add(
                     new DlnaReadingVideo.Segment(index, pcm.samples, pcm.rate, page),
                     () -> main.post(() -> callback.sentence(index)),
-                    cast::current);
+                    cast::current, cached);
               }
               if (cast.current()) main.post(callback::done);
             } catch (Exception error) {

@@ -14,6 +14,7 @@
 <string name="cast_audio_summary">在电视上收听朗读</string>
 <string name="cast_video_summary">在电视上查看正文和朗读高亮</string>
 <string name="cast_video_preparing">正在生成图文画面…</string>
+<string name="cast_audio_reserve">正在准备图文投屏，已备好 %1$d 秒朗读</string>
 <string name="cast_system_voice_failed">当前系统音色无法生成投屏音频。请尝试其他系统音色或已导入的离线音色。</string>
 <string name="cast_tv_playing">正在电视上播放</string>
 <string name="cast_tv_selected">设备已选择，尚未播放</string>

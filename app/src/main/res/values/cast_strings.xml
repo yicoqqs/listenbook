@@ -14,6 +14,7 @@
 <string name="cast_audio_summary">Listen to the narration on your TV</string>
 <string name="cast_video_summary">Read highlighted text on your TV while listening</string>
 <string name="cast_video_preparing">Preparing reading video…</string>
+<string name="cast_audio_reserve">Preparing reading video · %1$d s of audio ready</string>
 <string name="cast_system_voice_failed">This system voice could not generate TV audio. Try another system voice or an imported offline voice.</string>
 <string name="cast_tv_playing">Playing on TV</string>
 <string name="cast_tv_selected">Receiver selected. Playback has not started.</string>

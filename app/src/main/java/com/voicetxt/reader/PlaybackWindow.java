@@ -53,6 +53,27 @@ final class PlaybackWindow {
     return window;
   }
 
+  // Use the same boundaries as whole-chapter audio caching. Seeking into a
+  // sentence only invalidates that sentence, not the remainder of the chapter.
+  static PlaybackWindow cast(
+      String text, int start, int at, int end, boolean translated, boolean multiple, SpeechRules rules) {
+    PlaybackWindow plan = make(text, start, end, translated, false, multiple, rules);
+    if (at <= start) return plan;
+    int skip = 0;
+    while (skip < plan.ends.size() && plan.ends.get(skip) <= at) skip++;
+    PlaybackWindow remaining = new PlaybackWindow();
+    if (skip < plan.starts.size() && at > plan.starts.get(skip)) {
+      remaining = make(text, at, plan.ends.get(skip), translated, false, multiple, rules);
+      skip++;
+    }
+    int size = plan.lines.size();
+    remaining.lines.addAll(plan.lines.subList(skip, size));
+    remaining.roles.addAll(plan.roles.subList(skip, size));
+    remaining.starts.addAll(plan.starts.subList(skip, size));
+    remaining.ends.addAll(plan.ends.subList(skip, size));
+    return remaining;
+  }
+
   int roleEnd(int from, int limit) {
     String role = roles.get(from);
     int i = from + 1;

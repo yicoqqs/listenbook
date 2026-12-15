@@ -70,7 +70,10 @@ final class VoiceModel {
     static Set<String> languages(String text){return VoiceLanguages.parse(text);}
 
     OfflineTts createEngine()throws IOException{
-        OfflineTtsModelConfig models=new OfflineTtsModelConfig();models.setNumThreads(2);
+        return createEngine(2);
+    }
+    OfflineTts createEngine(int threads)throws IOException{
+        OfflineTtsModelConfig models=new OfflineTtsModelConfig();models.setNumThreads(threads);
         if(type.equals("vits")){OfflineTtsVitsModelConfig config=new OfflineTtsVitsModelConfig();config.setModel(path(model));config.setTokens(path(tokens));config.setLexicon(path(lexicon));config.setDataDir(path(data));config.setDictDir(path(dict));models.setVits(config);}
         else if(type.equals("matcha")){OfflineTtsMatchaModelConfig config=new OfflineTtsMatchaModelConfig();config.setAcousticModel(path(model));config.setVocoder(path(vocoder));config.setTokens(path(tokens));config.setLexicon(path(lexicon));config.setDataDir(path(data));config.setDictDir(path(dict));models.setMatcha(config);}
         else if(type.equals("kokoro")){OfflineTtsKokoroModelConfig config=new OfflineTtsKokoroModelConfig();config.setModel(path(model));config.setVoices(path(voices));config.setTokens(path(tokens));config.setDataDir(path(data));ArrayList<String> paths=new ArrayList<>();for(String relative:lexicons)paths.add(path(relative));config.setLexicon(android.text.TextUtils.join(",",paths));config.setLang("en-us");models.setKokoro(config);}

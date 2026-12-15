@@ -265,6 +265,8 @@ final class DlnaReadingVideo {
     videoFormat.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
     videoFormat.setInteger(
         MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline);
+    // The OnePlus 6 AVC encoder rejects an explicit profile without a matching level.
+    videoFormat.setInteger(MediaFormat.KEY_LEVEL, MediaCodecInfo.CodecProfileLevel.AVCLevel31);
     videoFormat.setInteger(MediaFormat.KEY_BIT_RATE, longVideo ? 600_000 : 850_000);
     videoFormat.setInteger(MediaFormat.KEY_FRAME_RATE, longVideo ? 4 : FPS);
     videoFormat.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
@@ -281,7 +283,7 @@ final class DlnaReadingVideo {
     int frames =
         longVideo ? readingFrames.size() : (int) ((durationUs * FPS + 999_999) / 1_000_000);
     int[] pageIndex = {-1};
-    byte[] picture = new byte[FRAME_BYTES];
+    DlnaYuv picture = new DlnaYuv(WIDTH, HEIGHT);
     return encodeTrack(
         MediaFormat.MIMETYPE_VIDEO_AVC,
         videoFormat,
@@ -294,7 +296,7 @@ final class DlnaReadingVideo {
           int page = Math.max(0, pageIndex[0]);
           while (page + 1 < segments.size() && starts[page + 1] <= sample) page++;
           if (page != pageIndex[0]) {
-            drawYuv(segments.get(page).page, picture);
+            drawYuv(segments.get(page).page, picture.beginPage());
             pageIndex[0] = page;
           }
           try (Image image = codec.getInputImage(index)) {
@@ -466,27 +468,12 @@ final class DlnaReadingVideo {
     }
   }
 
-  private static void writePlanes(Image.Plane[] planes, byte[] source) {
-    int offset = 0;
-    for (int plane = 0; plane < 3; plane++) {
-      int width = plane == 0 ? WIDTH : WIDTH / 2;
-      int height = plane == 0 ? HEIGHT : HEIGHT / 2;
-      ByteBuffer buffer = planes[plane].getBuffer();
-      int base = buffer.position();
-      int rowStride = planes[plane].getRowStride(), pixelStride = planes[plane].getPixelStride();
-      for (int row = 0; row < height; row++) {
-        int target = base + row * rowStride, start = offset + row * width;
-        if (pixelStride == 1) {
-          buffer.position(target);
-          buffer.put(source, start, width);
-        } else {
-          for (int column = 0; column < width; column++) {
-            buffer.put(target + column * pixelStride, source[start + column]);
-          }
-        }
-      }
-      offset += width * height;
-    }
+  private static void writePlanes(Image.Plane[] planes, DlnaYuv picture) {
+    Image.Plane y = planes[0], u = planes[1], v = planes[2];
+    picture.writeLuma(y.getBuffer(), y.getRowStride(), y.getPixelStride());
+    picture.writeChroma(
+        u.getBuffer(), u.getRowStride(), u.getPixelStride(),
+        v.getBuffer(), v.getRowStride(), v.getPixelStride());
   }
 
   private static void drawPage(Page page, Canvas canvas) {

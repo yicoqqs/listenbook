@@ -19,6 +19,8 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongConsumer;
 import javax.xml.parsers.*;
@@ -31,18 +33,20 @@ final class DlnaCast implements AutoCloseable {
   private static final long CONTROL_OUTAGE_MS = 12000;
 
   static final class Device {
-    final String name, type, key;
+    final String name, type, key, udn, model;
     final URL control, location, connectionControl;
     final InetAddress address;
     final Network network;
     final String connectionType;
     final boolean preferVideoFiles;
     final boolean magicBoxM13;
+    volatile String recoveryPath;
     Set<String> mediaTypes;
 
     Device(
         String name,
         String model,
+        String udn,
         String type,
         URL control,
         URL location,
@@ -51,6 +55,8 @@ final class DlnaCast implements AutoCloseable {
         String connectionType,
         Network network) {
       this.name = name;
+      this.model = model;
+      this.udn = udn;
       this.type = type;
       this.control = control;
       this.location = location;
@@ -78,6 +84,7 @@ final class DlnaCast implements AutoCloseable {
   volatile String playbackMessage = "";
   final ExecutorService commands = Executors.newSingleThreadExecutor();
   final ExecutorService playback = Executors.newSingleThreadExecutor();
+  final ExecutorService cacheReader = Executors.newSingleThreadExecutor();
   private final ExecutorService mediaWorker = Executors.newSingleThreadExecutor();
   volatile Device device;
   volatile boolean closed;
@@ -116,6 +123,33 @@ final class DlnaCast implements AutoCloseable {
                   dialog.dismiss();
                   reader.toggleReading();
                 });
+            if (video) {
+              DlnaSpeech session = reader.castSpeech;
+              boolean smooth = reader.readingPrefs.getBoolean("castSmooth", false);
+              if (session != null && session.preparingVideo) {
+                CastMenu.choice(
+                    reader, panel, Ui.t(reader, "立即起播", "Start now"),
+                    Ui.t(reader, "用已准备好的朗读开始投屏", "Use the audio prepared so far"),
+                    android.R.drawable.ic_media_play,
+                    () -> {
+                      dialog.dismiss();
+                      if (reader.castSpeech == session) session.startNow = true;
+                    });
+              }
+              CastMenu.choice(
+                  reader, panel,
+                  smooth ? Ui.t(reader, "图文缓冲 · 流畅优先", "Video buffer · Smooth")
+                         : Ui.t(reader, "图文缓冲 · 自动", "Video buffer · Auto"),
+                  smooth ? Ui.t(reader, "点按切回自动，下次起播生效", "Tap for Auto on the next start")
+                         : Ui.t(reader, "点按启用流畅优先，下次起播最多预备 2 分钟",
+                             "Tap for Smooth. Allow up to 2 minutes on the next start"),
+                  android.R.drawable.ic_menu_preferences,
+                  () -> {
+                    dialog.dismiss();
+                    reader.readingPrefs.edit().putBoolean("castSmooth", !smooth).apply();
+                    show();
+                  });
+            }
             CastMenu.choice(
                 reader,
                 panel,
@@ -264,6 +298,76 @@ final class DlnaCast implements AutoCloseable {
         && !activity.isDestroyed();
   }
 
+  // Keep the TV's state intact for rediscovery. Sending Stop here would erase a
+  // remote pause, and a stale control endpoint might belong to a different TV.
+  String controlLost() {
+    mediaVersion.incrementAndGet();
+    Media previous = media;
+    resetServer();
+    Device target = device;
+    if (target != null && target.recoveryPath != null) return target.recoveryPath;
+    return previous != null && previous.requested ? previous.path : "";
+  }
+
+  private static boolean recoveryAllowed(Device target, String state, String path) {
+    String uri = "";
+    if ("PLAYING".equals(state) || "TRANSITIONING".equals(state)
+        || ("STOPPED".equals(state) && path.isEmpty())) {
+      try {
+        byte[] response = requestAction(target, "GetPositionInfo", "", 650, 750);
+        uri = value(parse(response).getDocumentElement(), "TrackURI");
+      } catch (Exception ignored) {
+        return false;
+      }
+    }
+    return DlnaReconnect.mayResume(state, path, uri);
+  }
+
+  void rediscover(
+      Device previous, int search, String path, BiConsumer<Device, Boolean> result) {
+    int version = mediaVersion.get();
+    BooleanSupplier current =
+        () -> searchIsCurrent(search) && device == previous && mediaVersion.get() == version;
+    if (!current.getAsBoolean()) return;
+    discovery.execute(
+        () -> {
+          AtomicReference<Device> found = new AtomicReference<>();
+          String[] status = {""};
+          try {
+            DlnaDiscovery.scan(
+                activity.getApplicationContext(),
+                previous.location.toExternalForm(),
+                previous.key,
+                () -> current.getAsBoolean() && found.get() == null,
+                candidate -> {
+                  if (Objects.equals(previous.network, candidate.network)
+                      && (previous.network != null || previous.address.equals(candidate.address))
+                      && DlnaReconnect.sameDevice(
+                          previous.udn, previous.model, candidate.udn, candidate.model)) {
+                    // The cached description may still point at the old control port.
+                    // Keep listening for another endpoint if it cannot answer.
+                    status[0] = transportState(candidate);
+                    if (!status[0].isEmpty()) found.set(candidate);
+                  }
+                });
+          } catch (Exception error) {
+            if (current.getAsBoolean())
+              android.util.Log.i("ReaderDlna", "Receiver rediscovery failed", error);
+          }
+          if (!current.getAsBoolean()) return;
+          Device candidate = found.get();
+          String state = status[0];
+          boolean resume = candidate != null && recoveryAllowed(candidate, state, path);
+          if (resume) candidate.recoveryPath = path;
+          android.util.Log.i("ReaderDlna", "Rediscovery matched=" + (candidate != null)
+              + ", state=" + state + ", resume=" + resume);
+          activity.runOnUiThread(
+              () -> {
+                if (current.getAsBoolean()) result.accept(resume ? candidate : null, state.isEmpty());
+              });
+        });
+  }
+
   private void selectDevice(MainActivity reader, Device candidate) {
     new AlertDialog.Builder(activity)
         .setTitle(R.string.cast_mode_title)
@@ -351,6 +455,7 @@ final class DlnaCast implements AutoCloseable {
       return new Device(
           name,
           value(descriptionOwner, "modelName"),
+          DlnaReconnect.udn(descriptionOwner),
           type,
           control,
           url,
@@ -597,8 +702,8 @@ final class DlnaCast implements AutoCloseable {
   private enum Format {
     VIDEO_MP4(".mp4", "video/mp4", true),
     VIDEO_TS(".ts", "video/mpeg", true),
-    HLS(".m3u8", "application/vnd.apple.mpegurl", true),
-    HLS_LEGACY(".m3u8", "application/x-mpegurl", true),
+    HLS(".m3u8", DlnaHlsPolicy.STANDARD, true),
+    HLS_LEGACY(".m3u8", DlnaHlsPolicy.LEGACY, true),
     AUDIO_MP4(".m4a", "audio/mp4", false),
     AUDIO_WAV(".wav", "audio/wav", false),
     AUDIO_ADTS(".aac", "audio/aac", false);
@@ -721,6 +826,10 @@ final class DlnaCast implements AutoCloseable {
         if (request[0].equals("GET")) item.live.writeTo(s, out);
         return;
       }
+      if (item.hls != null && mainPath && video && request[0].equals("GET")
+          && (range.isEmpty() || range.equals("bytes=0-"))) {
+        item.hls.awaitUpdateIfDrained();
+      }
       byte[] data = item.hls == null ? item.bytes : part == null ? item.hls.playlist() : part.bytes;
       String mime = part == null ? item.format.mime : DlnaHlsMedia.SEGMENT_MIME;
       int start = 0, end = data.length - 1;
@@ -772,6 +881,7 @@ final class DlnaCast implements AutoCloseable {
         out.write(data, start, end - start + 1);
       }
       out.flush();
+      if (mainPath && item.hls != null && request[0].equals("GET")) item.hls.playlistSent();
       if (part != null && request[0].equals("GET")) {
         item.hls.delivered(part, start, end + 1);
         item.requested = true;
@@ -823,23 +933,23 @@ final class DlnaCast implements AutoCloseable {
       // The phone must keep generating and serving media while the TV is playing.
       wake.acquire();
       lock.acquire();
-      if (speech.video && selected.magicBoxM13) {
-        // The M13 can report PLAYING before it consumes the initial HLS video segments.
-        playReadingFiles(selected, speech, Collections.emptyList());
-        return;
-      }
       Set<String> types = selected.magicBoxM13 ? Collections.emptySet() : mediaTypes(selected);
-      Format hls = null;
-      if (selected.magicBoxM13 || types.contains(Format.HLS.mime)) hls = Format.HLS;
-      else if (types.contains(Format.HLS_LEGACY.mime)) hls = Format.HLS_LEGACY;
+      String playlist = DlnaHlsPolicy.playlistMime(types, selected.magicBoxM13, speech.video);
       List<DlnaSpeech.Entry> first = new ArrayList<>();
       playbackMessage =
           activity.getString(
               speech.video ? R.string.cast_video_preparing : R.string.cast_tv_buffering);
-      if (hls != null) {
-        gather(speech, first, 7200, 3000);
+      if (playlist != null) {
+        Format hls = playlist.equals(Format.HLS.mime) ? Format.HLS : Format.HLS_LEGACY;
+        // Keep pre-rendered PCM separate from the first encode so a larger
+        // reserve never requires a large video batch or a huge first playlist.
+        if (speech.video) prepareVideo(speech);
+        gather(speech, first, speech.video ? 15000 : 7200, speech.video ? 0 : 3000);
         if (first.isEmpty() || !speech.current() || playHls(selected, speech, first, hls)) return;
-        if (selected.magicBoxM13) {
+        if (speech.video) {
+          android.util.Log.i("ReaderDlna", "HLS video unavailable, trying "
+              + (selected.preferVideoFiles ? "MP4" : "continuous TS"));
+        } else if (selected.magicBoxM13) {
           if (!speech.current() || playHls(selected, speech, first, Format.HLS_LEGACY)) return;
           throw new IOException("MagicBox could not start either HLS playlist format");
         }
@@ -867,6 +977,44 @@ final class DlnaCast implements AutoCloseable {
         if (wake.isHeld()) wake.release();
       }
     }
+  }
+
+  private void prepareVideo(DlnaSpeech speech) throws InterruptedException, IOException {
+    MainActivity reader = (MainActivity) activity;
+    boolean smooth = reader.readingPrefs.getBoolean("castSmooth", false);
+    DlnaPrebuffer reserve = new DlnaPrebuffer(smooth);
+    long began = SystemClock.elapsedRealtime();
+    speech.preparingVideo = true;
+    try {
+      while (speech.current() && !speech.producedAll()
+          && !reserve.ready(SystemClock.elapsedRealtime() - began, speech.startNow)) {
+        if (!speech.stage(reserve)) {
+          if (reserve.mediaMs() == 0 && SystemClock.elapsedRealtime() - began >= 120_000)
+            throw new IOException("No speech was produced for the reading video");
+          continue;
+        }
+        if (!speech.current()) return;
+        long ready = reserve.mediaMs() / 1000;
+        String message = activity.getString(R.string.cast_audio_reserve, ready);
+        playbackMessage = message;
+        reader.runOnUiThread(() -> {
+          if (reader.castSpeech == speech && speech.current() && speech.preparingVideo)
+            reader.setReaderStatus(message);
+        });
+      }
+    } finally {
+      speech.preparingVideo = false;
+    }
+    if (!speech.current()) return;
+    android.util.Log.i("ReaderDlna", "HLS audio reserve, smooth=" + smooth
+        + ", elapsedMs=" + (SystemClock.elapsedRealtime() - began)
+        + ", audioMs=" + reserve.mediaMs() + ", cachedMs=" + reserve.cachedMs()
+        + ", startNow=" + speech.startNow);
+    playbackMessage = activity.getString(R.string.cast_video_preparing);
+    reader.runOnUiThread(() -> {
+      if (reader.castSpeech == speech && speech.current() && !remotePlaying)
+        reader.setReaderStatus(activity.getString(R.string.cast_video_preparing));
+    });
   }
 
   private static void gather(
@@ -921,10 +1069,18 @@ final class DlnaCast implements AutoCloseable {
     }
   }
 
+  private static final class ReceiverPaused extends IOException {
+    ReceiverPaused() {
+      super("Playback paused on TV");
+    }
+  }
+
   private boolean playHls(
       Device selected, DlnaSpeech speech, List<DlnaSpeech.Entry> retry, Format format)
       throws Exception {
-    DlnaHlsMedia hls = new DlnaHlsMedia();
+    boolean m13Video = selected.magicBoxM13 && speech.video;
+    DlnaHlsMedia hls = new DlnaHlsMedia(m13Video);
+    DlnaHlsPolicy.Resume resume = m13Video ? new DlnaHlsPolicy.Resume() : null;
     Media item = new Media(format, hls);
     DlnaTransportStream mux = new DlnaTransportStream(true);
     Cues cues = new Cues();
@@ -932,7 +1088,7 @@ final class DlnaCast implements AutoCloseable {
     Future<Boolean> monitor = null;
     int token = -1;
     try {
-      appendHls(speech, hls, mux, cues, retry);
+      appendHls(speech, hls, mux, cues, retry, resume);
       if (speech.ended()) hls.finish();
       token = openMedia(selected, item, speech::current);
       if (!isCurrent(token, speech::current)) return true;
@@ -940,31 +1096,39 @@ final class DlnaCast implements AutoCloseable {
       monitor =
           mediaWorker.submit(() -> monitorHls(selected, speech, hls, cues, progress, session));
       while (isCurrent(token, speech::current) && !monitor.isDone() && !hls.finished()) {
-        if (remotePlaying) retry.clear();
+        if (resume != null) resume.discardPlayed(retry, progress.get());
+        else if (remotePlaying) retry.clear();
         if (speech.ended()) {
           hls.finish();
-        } else if (hls.durationMs() - progress.get() < 17000) {
+        } else if (hls.durationMs() - progress.get() < (speech.video ? 35000 : 17000)) {
           DlnaSpeech.Entry entry = speech.poll(100);
           if (entry == null) continue;
           List<DlnaSpeech.Entry> batch = new ArrayList<>();
           batch.add(entry);
-          gather(speech, batch, 5800, 850);
-          if (!remotePlaying) retry.addAll(batch);
+          boolean low = speech.video && hls.durationMs() - progress.get() < 8000;
+          gather(speech, batch, 5800, low ? 0 : 850);
+          if (resume != null || !remotePlaying) retry.addAll(batch);
           if (monitor.isDone()) break;
-          appendHls(speech, hls, mux, cues, batch);
+          appendHls(speech, hls, mux, cues, batch, resume);
         } else {
           Thread.sleep(100);
         }
       }
       if (!isCurrent(token, speech::current)) return true;
       try {
-        return monitor.get();
+        boolean handled = monitor.get();
+        if (!handled && resume != null) resume.discardPlayed(retry, progress.get());
+        return handled;
       } catch (ExecutionException error) {
         throw new IOException("HLS playback failed", error.getCause());
       }
     } catch (Exception error) {
       if (!speech.current()) return true;
-      if (remotePlaying || hls.deliveredMs() > 0) throw error;
+      // Before playback is confirmed the original video cues are still in retry,
+      // even if a TV fetched the first TS while it was buffering.
+      if (remotePlaying || DlnaReconnect.networkFailure(error)
+          || error instanceof ReceiverPaused || error.getCause() instanceof ReceiverPaused
+          || (!speech.video && hls.deliveredMs() > 0)) throw error;
       android.util.Log.i("ReaderDlna", "HLS startup failed (" + format.mime + ")", error);
       return false;
     } finally {
@@ -978,13 +1142,25 @@ final class DlnaCast implements AutoCloseable {
       DlnaHlsMedia hls,
       DlnaTransportStream mux,
       Cues cues,
-      List<DlnaSpeech.Entry> entries)
+      List<DlnaSpeech.Entry> entries,
+      DlnaHlsPolicy.Resume resume)
       throws IOException {
+    hls.beginBatch();
+    long encodingAt = SystemClock.elapsedRealtime();
     DlnaReadingVideo.Tracks tracks =
         DlnaReadingVideo.encodeTracks(segments(entries), speech.video, speech::current);
     List<DlnaTransportStream.Fragment> fragments = mux.append(tracks);
-    cues.append(entries, tracks.startsMs, hls.durationMs());
+    long start = hls.durationMs();
+    cues.append(entries, tracks.startsMs, start);
     hls.append(fragments);
+    if (speech.video) {
+      long cachedMs = 0;
+      for (DlnaSpeech.Entry entry : entries) if (entry.cached) cachedMs += entry.durationMs();
+      android.util.Log.i("ReaderDlna", "HLS video batch, newMs=" + (hls.durationMs() - start)
+          + ", cachedAudioMs=" + cachedMs + ", encodeMs=" + (SystemClock.elapsedRealtime() - encodingAt)
+          + ", preparedMs=" + hls.durationMs() + ", deliveredMs=" + hls.deliveredMs());
+    }
+    if (resume != null) resume.append(start, tracks.startsMs, hls.durationMs());
   }
 
   private boolean monitorHls(
@@ -1000,6 +1176,8 @@ final class DlnaCast implements AutoCloseable {
     long lastAdvance = began, lastState = began, nextPoll = began;
     long stoppedAt = -1, completedAt = -1;
     boolean seen = false;
+    DlnaHlsPolicy policy = new DlnaHlsPolicy(speech.video);
+    boolean loggedStall = false;
     String state = "";
     while (isCurrent(token, speech::current) && !Thread.currentThread().isInterrupted()) {
       long now = SystemClock.elapsedRealtime();
@@ -1013,6 +1191,8 @@ final class DlnaCast implements AutoCloseable {
       long available = hls.deliveredMs();
       boolean playing = "PLAYING".equals(state) && available > 0;
       long position = clock.update(now, playing, -1, available);
+      boolean loadingPlaylist = !seen && selected.magicBoxM13 && hls.playlistCount() > 0;
+      policy.observe(state, available > 0 || loadingPlaylist, (playing && !seen) || position > progress.get());
       if (playing && !seen) {
         seen = true;
         remotePlaying = true;
@@ -1021,7 +1201,9 @@ final class DlnaCast implements AutoCloseable {
         cues.advance(0);
         android.util.Log.i(
             "ReaderDlna",
-            "HLS " + (speech.video ? "reading video" : "audio") + " playback started");
+            "HLS " + (speech.video ? "reading video" : "audio") + " playback started"
+                + ", waitMs=" + (now - began) + ", deliveredMs=" + available
+                + ", preparedMs=" + hls.durationMs() + ", firstPart=" + hls.firstPartSent());
       }
       if (position > progress.get()) {
         progress.set(position);
@@ -1042,16 +1224,38 @@ final class DlnaCast implements AutoCloseable {
       } else {
         stoppedAt = -1;
       }
-      if (seen && "PAUSED_PLAYBACK".equals(state)) throw new IOException("Playback paused on TV");
-      if (!seen && now - began >= 12000) {
+      if ("PAUSED_PLAYBACK".equals(state) && (seen || (speech.video && available > 0)))
+        throw new ReceiverPaused();
+      if (!seen && now - began >= policy.startupLimitMs()) {
+        if (state.isEmpty() && now - lastState >= CONTROL_OUTAGE_MS)
+          throw new SocketTimeoutException("No DLNA control response during HLS startup");
         if (available > 0)
           throw new IOException("TV fetched HLS segments but did not start playback");
         android.util.Log.i(
-            "ReaderDlna", "TV did not fetch HLS segments at startup (state=" + state + ")");
+            "ReaderDlna", "No continuous HLS data from start, state=" + state
+                + ", playlists=" + hls.playlistCount() + ", firstPart=" + hls.firstPartSent()
+                + ", preparedMs=" + duration);
         return false;
       }
-      if (seen && now - lastAdvance >= 30000)
-        throw new IOException("TV stopped receiving HLS segments");
+      if (seen && speech.video && now - lastAdvance >= 15000 && !loggedStall) {
+        android.util.Log.i("ReaderDlna", "HLS buffering, state=" + state
+            + ", positionMs=" + position + ", deliveredMs=" + available + ", preparedMs=" + duration
+            + ", " + hls.deliveryStatus());
+        loggedStall = true;
+      } else if (loggedStall && lastAdvance == now) {
+        android.util.Log.i("ReaderDlna", "HLS progress resumed, deliveredMs=" + available);
+        loggedStall = false;
+      }
+      if (seen && policy.stalled(now, lastAdvance, available, duration, finished)) {
+        String reason = "HLS stalled, state=" + state + ", positionMs=" + position
+            + ", deliveredMs=" + available + ", preparedMs=" + duration + ", " + hls.deliveryStatus();
+        if (speech.video && selected.magicBoxM13 && available < duration
+            && ("PLAYING".equals(state) || "TRANSITIONING".equals(state))) {
+          android.util.Log.i("ReaderDlna", reason);
+          return false;
+        }
+        throw new IOException(reason);
+      }
       if (finished && position >= duration) {
         if (completedAt < 0) completedAt = now;
         if (now - completedAt >= 5000) return true;
@@ -1103,7 +1307,8 @@ final class DlnaCast implements AutoCloseable {
       }
     } catch (Exception error) {
       if (!speech.current()) return true;
-      if (remotePlaying) throw error;
+      if (remotePlaying || error instanceof ReceiverPaused || DlnaReconnect.networkFailure(error))
+        throw error;
       android.util.Log.i(
           "ReaderDlna", "Continuous media could not start, trying compatible DLNA media", error);
       return false;
@@ -1340,7 +1545,9 @@ final class DlnaCast implements AutoCloseable {
         try {
           sendAudioFile(selected, speech, entries, segments, audio, started);
         } catch (Exception firstFailure) {
-          if (started[0] || !speech.current()) throw firstFailure;
+          if (started[0] || !speech.current() || firstFailure instanceof ReceiverPaused
+              || DlnaReconnect.networkFailure(firstFailure))
+            throw firstFailure;
           audio = audio == Format.AUDIO_MP4 ? Format.AUDIO_WAV : Format.AUDIO_MP4;
           android.util.Log.i(
               "ReaderDlna", "Trying " + audio.mime + " after audio startup failed", firstFailure);
@@ -1449,6 +1656,15 @@ final class DlnaCast implements AutoCloseable {
   }
 
   private int openMedia(Device selected, Media item, BooleanSupplier current) throws Exception {
+    // Synthesis may take several seconds after rediscovery. Respect any further
+    // remote pause, stop or switch to another source before replacing the URI.
+    String interrupted = selected.recoveryPath;
+    if (interrupted != null && current.getAsBoolean()) {
+      String state = transportState(selected);
+      if (state.isEmpty()) throw new SocketTimeoutException("Lost rediscovered DLNA control");
+      if (!recoveryAllowed(selected, state, interrupted)) throw new ReceiverPaused();
+      selected.recoveryPath = null;
+    }
     String uri;
     int token;
     synchronized (mediaLock) {
@@ -1671,6 +1887,8 @@ final class DlnaCast implements AutoCloseable {
     if (previous != null && previous.live != null) previous.live.cancel();
     Device selected = device;
     if (selected == null || commands.isShutdown()) return;
+    selected.recoveryPath = null;
+    if (previous == null) return;
     try {
       commands.execute(
           () -> {
@@ -1720,6 +1938,7 @@ final class DlnaCast implements AutoCloseable {
     clients.shutdownNow();
     discovery.shutdownNow();
     playback.shutdownNow();
+    cacheReader.shutdownNow();
     mediaWorker.shutdownNow();
     commands.shutdown();
   }

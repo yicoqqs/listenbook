@@ -1600,7 +1600,7 @@ public class MainActivity extends Activity {
   void speakNext() {
     if (!playing || chapters.isEmpty()) return;
     if (queue != null) queue.close();
-    queue = new PlaybackQueue(this);
+    queue = new PlaybackQueue(this, cast != null && cast.device != null && cast.video);
     PlaybackService.ownQueue(this, queue);
     if (startupTiming == null || startupTiming.audioStartedAt != 0)
       startupTiming = new SpeechStartupTiming();
@@ -1763,33 +1763,69 @@ public class MainActivity extends Activity {
   }
 
   void castReadingFailed(Throwable error, int message) {
+    boolean network = message == 0 && DlnaReconnect.networkFailure(error);
+    String path = "";
+    if (network && castSpeech != null) {
+      castSpeech.cancel();
+      path = castSpeech.cast.controlLost();
+      castSpeech = null;
+    }
     stop(false);
     if (PlaybackService.active != null) PlaybackService.active.parkPaused();
     if (cast == null) return;
     cast.playbackFailed(error);
     if (message != 0) cast.playbackMessage = getString(message);
-    Throwable cause = error;
-    while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
-    boolean network =
-        cause instanceof java.net.SocketException
-            || cause instanceof java.net.SocketTimeoutException
-            || cause instanceof java.net.UnknownHostException;
-    if (network && message == 0 && castRetry < 2) {
-      DlnaCast receiver = cast;
-      int ticket = generation;
-      receiver.playbackMessage =
-          tools.t("连接中断，正在重试", "Connection lost. Retrying") + " " + (++castRetry) + "/2";
-      retryHandler.postDelayed(
-          () -> {
-            if (!destroyed
-                && !playing
-                && generation == ticket
-                && cast == receiver
-                && receiver.device != null) startReading();
-          },
-          castRetry * 3000L);
-    } else if (network) cast.playbackMessage = getString(R.string.cast_network_error);
+    if (network && cast.device != null && !cast.device.udn.isEmpty()
+        && castRetry < DlnaReconnect.MAX_ATTEMPTS) {
+      retryCast(path);
+      return;
+    }
+    if (network) cast.playbackMessage = getString(R.string.cast_network_error);
     setReaderStatus(cast.playbackMessage);
+  }
+
+  private void retryCast(String path) {
+    DlnaCast receiver = cast;
+    DlnaCast.Device previous = receiver.device;
+    int ticket = generation, search = receiver.searchVersion.get();
+    boolean video = receiver.video;
+    java.util.function.BooleanSupplier current =
+        () -> !destroyed && !readerClosed && !playing && generation == ticket
+            && cast == receiver && !receiver.closed && receiver.device == previous
+            && receiver.searchVersion.get() == search && receiver.video == video;
+    receiver.playbackMessage =
+        tools.t("连接中断，正在重新查找原设备", "Connection lost. Finding the same TV")
+            + " " + (++castRetry) + "/" + DlnaReconnect.MAX_ATTEMPTS;
+    setReaderStatus(receiver.playbackMessage);
+    retryHandler.postDelayed(
+        () -> {
+          if (!current.getAsBoolean()) return;
+          receiver.rediscover(
+              previous,
+              search,
+              path,
+              (found, retry) -> {
+                if (!current.getAsBoolean()) return;
+                if (found != null) {
+                  receiver.device = found;
+                  receiver.playbackMessage = "";
+                  getSharedPreferences("dlna_receiver", MODE_PRIVATE)
+                      .edit()
+                      .putString("location", found.location.toExternalForm())
+                      .putString("receiver", found.key)
+                      .apply();
+                  title.setText(book + " · " + found.name);
+                  startReading();
+                } else if (retry && castRetry < DlnaReconnect.MAX_ATTEMPTS) {
+                  retryCast(path);
+                } else {
+                  receiver.playbackMessage =
+                      getString(retry ? R.string.cast_network_error : R.string.ui_67);
+                  setReaderStatus(receiver.playbackMessage);
+                }
+              });
+        },
+        castRetry * 3000L);
   }
 
   void finishSpokenSequence(String id, int repeatChapter) {
@@ -1918,25 +1954,85 @@ public class MainActivity extends Activity {
       return;
     }
     final String key = systemVoiceKey;
+    final String language = voiceLanguage();
+    final float speed = rate;
+    if (remote != null && remote.video) {
+      // playRole restores the previous voice on return. Keep the resolved role,
+      // language and speed for both the lookup and any later model load.
+      VoicePackages.Selection selection = VoicePackages.get(this).resolve(key, language);
+      IntFunction<DlnaReadingVideo.Page> pages = castPages(starts, ends);
+      if (selection != null && pages != null) {
+        String cacheVoice = key + "|" + selection.pack.digest;
+        remote.cast.cacheReader.execute(
+            () -> {
+              try {
+                int hits = remote.cachedPrefix(
+                    spoken.size(),
+                    i -> AudioCache.read(AudioCache.file(this, cacheVoice, speed, spoken.get(i))),
+                    pages,
+                    i -> runOnUiThread(() -> {
+                      if (remote.current() && castSpeech == remote
+                          && speechSentence(id, starts.get(i), ends.get(i))) {
+                        if (timing.audioStartedAt == 0)
+                          timing.audioStartedAt = SystemClock.elapsedRealtime();
+                        setReaderStatus(readingStatus(getString(R.string.vp_reading)));
+                      }
+                    }));
+                runOnUiThread(
+                    () -> {
+                      if (!valid(id) || castSpeech != remote || !remote.current()) return;
+                      if (hits == spoken.size()) {
+                        completed.accept(true);
+                        return;
+                      }
+                      speakPackage(
+                          id, key, language, speed, remote, timing,
+                          spoken.subList(hits, spoken.size()), starts.subList(hits, starts.size()),
+                          ends.subList(hits, ends.size()), played -> completed.accept(hits > 0 || played),
+                          failedPackages);
+                    });
+              } catch (Exception error) {
+                runOnUiThread(() -> {
+                  if (valid(id) && castSpeech == remote && remote.current()) castReadingFailed(error, 0);
+                });
+              }
+            });
+        return;
+      }
+    }
+    speakPackage(id, key, language, speed, remote, timing, spoken, starts, ends, completed, failedPackages);
+  }
+
+  private void speakPackage(
+      String id, String key, String language, float speed, DlnaSpeech remote, SpeechStartupTiming timing,
+      List<String> spoken, List<Integer> starts, List<Integer> ends,
+      java.util.function.Consumer<Boolean> completed, Set<String> failedPackages) {
     final long waitingAt = SystemClock.elapsedRealtime();
+    final int threads = readingThreads();
     final boolean warmed =
         offline instanceof PackageSpeaker
             && ((PackageSpeaker) offline).ready
-            && ((PackageSpeaker) offline).key.equals(systemVoiceKey)
-            && ((PackageSpeaker) offline).language.equals(voiceLanguage());
+            && ((PackageSpeaker) offline).threads == threads
+            && ((PackageSpeaker) offline).key.equals(key)
+            && ((PackageSpeaker) offline).language.equals(language);
     prepareImported(
         key,
-        voiceLanguage(),
+        language,
+        threads,
         () -> {
           if (!valid(id)) return;
           int preparedBefore = timing.preparedClips;
+          if (remote != null && remote.video && !warmed) {
+            android.util.Log.i("ReaderDlna", "HLS offline model, threads=" + threads
+                + ", loadMs=" + (SystemClock.elapsedRealtime() - waitingAt));
+          }
           timing.warmModel = warmed;
           timing.modelWaitMs = SystemClock.elapsedRealtime() - waitingAt;
           timing.modelInitMs = ((PackageSpeaker) offline).loadMillis;
           offline.speakSequence(
               spoken,
               0,
-              rate,
+              speed,
               new OfflineSpeaker.SequenceListener() {
                 public void skipped() {
                   if (valid(id)) warnSkipped();
@@ -1972,6 +2068,11 @@ public class MainActivity extends Activity {
         },
         error -> {
           if (!valid(id)) return;
+          if (threads > 2 && remote != null && remote.current() && castSpeech == remote) {
+            remote.modelThreads = 2;
+            speakPackage(id, key, language, speed, remote, timing, spoken, starts, ends, completed, failedPackages);
+            return;
+          }
           android.util.Log.w("VoiceTxtOffline", "Cannot load reading voice " + key, error);
           if (readingLanguage.isEmpty()) {
             failedPackages.add(key);
@@ -2053,7 +2154,7 @@ public class MainActivity extends Activity {
             runOnUiThread(
                 () -> {
                   if (!valid(id)) return;
-                  position = starts.get(from);
+                  if (castSpeech == null) position = starts.get(from);
                   stop(false);
                   if (PlaybackService.active != null) PlaybackService.active.parkPaused();
                   showPosition(false);
@@ -2065,7 +2166,7 @@ public class MainActivity extends Activity {
 
   boolean speechSentence(String id, int start, int end) {
     if (!valid(id)) return false;
-    if (castSpeech != null) castRetry = 0;
+    if (castSpeech != null && start != position) castRetry = 0;
     if (pendingVoiceChange != null
         && pendingVoiceChange.ready
         && pendingVoiceChange.language.equals(voiceLanguage())
@@ -2139,7 +2240,7 @@ public class MainActivity extends Activity {
       voiceChangeReady(change);
       return;
     }
-    change.prepared = new PackageSpeaker(this, imported, language);
+    change.prepared = new PackageSpeaker(this, imported, language, readingThreads());
     change.prepared.init(
         error -> {
           if (destroyed || pendingVoiceChange != change) return;
@@ -2647,6 +2748,12 @@ public class MainActivity extends Activity {
     offlineReady = false;
   }
 
+  private int readingThreads() {
+    if (castSpeech != null) return castSpeech.modelThreads;
+    return cast != null && cast.device != null && cast.video
+        ? DlnaPrebuffer.synthesisThreads(Runtime.getRuntime().availableProcessors()) : 2;
+  }
+
   void warmCurrentModel() {
     if (destroyed
         || tools.exporting()
@@ -2665,13 +2772,14 @@ public class MainActivity extends Activity {
       PackageSpeaker current = (PackageSpeaker) offline;
       if (current.key.equals(systemVoiceKey)
           && current.language.equals(voiceLanguage())
+          && current.threads == readingThreads()
           && !current.closed) {
         scheduleModelRelease();
         return;
       }
     }
     releaseIdleModel();
-    PackageSpeaker next = new PackageSpeaker(this, selection, voiceLanguage());
+    PackageSpeaker next = new PackageSpeaker(this, selection, voiceLanguage(), readingThreads());
     offline = next;
     offlineReady = false;
     next.init(
@@ -2698,7 +2806,8 @@ public class MainActivity extends Activity {
   }
 
   void prepareImported(
-      String key, String language, Runnable ready, java.util.function.Consumer<Throwable> failed) {
+      String key, String language, int threads, Runnable ready,
+      java.util.function.Consumer<Throwable> failed) {
     final int token = generation;
     modelHandler.removeCallbacks(modelRelease);
     VoicePackages.Selection selected = VoicePackages.get(this).resolve(key, language);
@@ -2709,12 +2818,13 @@ public class MainActivity extends Activity {
     PackageSpeaker next = null;
     if (offline instanceof PackageSpeaker) {
       PackageSpeaker current = (PackageSpeaker) offline;
-      if (current.key.equals(key) && current.language.equals(language) && !current.closed)
+      if (current.key.equals(key) && current.language.equals(language) && !current.closed
+          && current.threads == threads)
         next = current;
     }
     if (next == null) {
       if (offline != null) offline.close();
-      next = new PackageSpeaker(this, selected, language);
+      next = new PackageSpeaker(this, selected, language, threads);
       offline = next;
       offlineReady = false;
     }
@@ -2755,6 +2865,7 @@ public class MainActivity extends Activity {
       prepareImported(
           item.key,
           language,
+          2,
           () -> {
             if (generation != token || !previewKey.equals(item.key)) return;
             offline.speak(

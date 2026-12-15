@@ -13,7 +13,7 @@ final class PlaybackQueue implements AutoCloseable {
   final String source;
   final List<MainActivity.Chapter> chapters;
   final SpeechRules rules;
-  final boolean multiple, translated, shortStart;
+  final boolean multiple, translated, shortStart, videoCast;
   final int limit;
   final SharedPreferences settings;
   final Map<String, String> voices = new HashMap<>();
@@ -22,6 +22,11 @@ final class PlaybackQueue implements AutoCloseable {
   volatile boolean closed;
 
   PlaybackQueue(MainActivity a) {
+    this(a, false);
+  }
+
+  PlaybackQueue(MainActivity a, boolean videoCast) {
+    this.videoCast = videoCast;
     source = a.text;
     chapters = a.chapters;
     settings = a.readingPrefs;
@@ -50,8 +55,9 @@ final class PlaybackQueue implements AutoCloseable {
   private Future<PlaybackWindow> prepare(int index, int at, boolean first) {
     MainActivity.Chapter c = chapters.get(index);
     return producer.submit(
-        () ->
-            PlaybackWindow.make(
+        () -> videoCast && first
+            ? PlaybackWindow.cast(source, c.start, at, c.end, translated, multiple, rules)
+            : PlaybackWindow.make(
                 source,
                 Math.max(at, c.start),
                 c.end,

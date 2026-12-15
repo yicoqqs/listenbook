@@ -19,14 +19,14 @@ $java = Join-Path $Jdk 'bin/java.exe'
 
 $classes = 'SpeechSegmenter', 'SpeechStartupBuffer', 'SentenceLocator', 'ReadingFollowState',
            'ChapterProgress', 'ReadingMediaState', 'LanguageRules', 'TranslationText',
-           'DlnaFileResume', 'DlnaPlaybackClock'
+           'DlnaFileResume', 'DlnaPlaybackClock', 'DlnaHlsPolicy'
 $baselineTests = 'SpeechSegmenterTest', 'SentenceLocatorTest', 'SpeechStartupPolicyTest',
                  'ReadingFollowStateTest', 'ChapterLanguageRulesTest', 'TranslationTextTest',
                  'TranslationScriptTest'
 $probes = @('LongBookTest', 'DlnaStateTest')
 if (-not $Baseline) {
     $classes += 'BookIO', 'SpeechRules', 'SleepPlan', 'PlaybackWindow', 'BookSearch', 'CastPcm',
-                'ReadingProgress'
+                'ReadingProgress', 'DlnaPrebuffer', 'DlnaSpeech', 'DlnaYuv', 'DlnaReconnect'
     $probes += 'BookImportTest', 'ListeningTest', 'PlaybackWindowTest', 'BookSearchTest'
 }
 $sources = @($classes | ForEach-Object {Join-Path $src "$_.java"})
@@ -34,9 +34,10 @@ $sources += @($baselineTests | ForEach-Object {Join-Path $PSScriptRoot "baseline
 $sources += @($probes | ForEach-Object {Join-Path $PSScriptRoot "$_.java"})
 if (-not $Baseline) {
     $sources += Join-Path $src 'PlaybackQueue.java'
+    $sources += Join-Path $src 'DlnaHlsMedia.java'
     $sources += @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'host') -Recurse -File -Filter '*.java' |
                   ForEach-Object { $_.FullName })
-    $probes += 'QueueHostTest'
+    $probes += 'QueueHostTest', 'DlnaHlsTest', 'DlnaPrebufferTest', 'DlnaYuvTest', 'DlnaReconnectTest'
 }
 
 $tmp = [System.IO.Path]::GetTempPath()

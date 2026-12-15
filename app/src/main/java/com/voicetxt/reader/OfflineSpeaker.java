@@ -405,6 +405,10 @@ class OfflineSpeaker {
               }
               startup.prepared(value.length(), generated - began, duration, generated);
               if (castSpeech != null) {
+                if (castSpeech.video && !lastCacheHit) {
+                  String report = castSpeech.measureSynthesis(synthesis, duration);
+                  if (report != null) android.util.Log.i("ReaderDlna", report);
+                }
                 int index = i;
                 DlnaReadingVideo.Page page = videoPages == null ? null : videoPages.apply(index);
                 castSpeech.add(
@@ -418,7 +422,7 @@ class OfflineSpeaker {
                                 listener.sentence(index);
                               }
                             }),
-                    () -> current(request));
+                    () -> current(request), lastCacheHit);
                 continue;
               }
               Clip clip = new Clip(i, data.getSampleRate(), pcm);
