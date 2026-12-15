@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"Sortieren"</string>
+    <string name="start_audio">"Anhören"</string>
+    <string name="resume_audio">"Weiterhören"</string>
+    <string name="audio_chapter">"Kap. %1$d"</string>
+    <string name="shelf_unread">"Ungelesen"</string>
+    <string name="shelf_no_results">"Keine Treffer. Tippen, um die Suche zu löschen."</string>
+    <string name="shelf_first_book">"Zum Start ein Buch importieren"</string>
+    <string name="shelf_all_books">"Alle Bücher"</string>
+    <string name="reader_focus">"Lesemodus"</string>
+    <string name="reader_controls">"Steuerung"</string>
+    <string name="skip_backward">"15 Sekunden zurück"</string>
+    <string name="skip_forward">"15 Sekunden vor"</string>
+    <string name="menu_reading">"Lesen"</string>
+    <string name="menu_listening">"Wiedergabe"</string>
+    <string name="menu_tools">"Werkzeuge"</string>
+    <string name="shelf_undo">"Rückgängig"</string>
+    <string name="shelf_changed">"Bibliothek geändert. Auswahl prüfen."</string>
+    <string name="pause_before_removing">"Vor dem Entfernen die Wiedergabe des Buchs pausieren."</string>
+    <string name="books_recovered">"%1$d lokale Kopien wiederhergestellt"</string>
+    <string name="books_skipped">"%1$d Duplikate übersprungen"</string>
+    <string name="merge_backup">"Sicherung zusammenführen"</string>
+    <string name="merge_backup_note">"Bücher mit identischem Text überspringen. Lokale Lesestände und Lesezeichen bleiben erhalten. Nur fehlende Einstellungen ergänzen."</string>
+    <string name="restore_result">"%1$d wiederhergestellt, %2$d Duplikate übersprungen"</string>
+    <string name="smart_resume">"Intelligente Fortsetzung"</string>
+    <string name="smart_resume_hint">"Nach mindestens 5 Minuten Pause etwa 5 Sekunden im aktuellen Kapitel zurückspringen."</string>
+    <string name="timer_title">"Schlaftimer"</string>
+    <string name="timer_again">"Erneut · %1$s"</string>
+    <string name="timer_cancel">"Timer abbrechen"</string>
+    <string name="timer_minutes">"%1$d Min."</string>
+    <string name="timer_custom">"Minuten eingeben"</string>
+    <string name="timer_chapter_end">"Kapitelende"</string>
+    <string name="timer_chapters">"%1$d Kapitel"</string>
+    <string name="timer_fade">"In den letzten 30 Sekunden ausblenden"</string>
+    <string name="now_playing">"Wiedergabe"</string>
+    <string name="history_listen">"Verlauf · Zum Hören tippen"</string>
+    <string name="find_current_chapter">"Aktuelles Kapitel"</string>
+</resources>

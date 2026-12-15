@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"Sort / Group"</string>
+    <string name="start_audio">"Start listening"</string>
+    <string name="resume_audio">"Resume audio"</string>
+    <string name="audio_chapter">"Ch. %1$d"</string>
+    <string name="shelf_unread">"Unread"</string>
+    <string name="shelf_no_results">"No matching books. Tap to clear search."</string>
+    <string name="shelf_first_book">"Import a book to start listening"</string>
+    <string name="shelf_all_books">"Show all books"</string>
+    <string name="reader_focus">"Reading mode"</string>
+    <string name="reader_controls">"Show controls"</string>
+    <string name="skip_backward">"Back 15 seconds"</string>
+    <string name="skip_forward">"Forward 15 seconds"</string>
+    <string name="menu_reading">"Reading"</string>
+    <string name="menu_listening">"Playback"</string>
+    <string name="menu_tools">"Tools"</string>
+    <string name="shelf_undo">"Undo"</string>
+    <string name="shelf_changed">"Library changed. Check the selection again."</string>
+    <string name="pause_before_removing">"Pause the selected book before removing it."</string>
+    <string name="books_recovered">"Recovered %1$d saved copies"</string>
+    <string name="books_skipped">"Skipped %1$d duplicates"</string>
+    <string name="merge_backup">"Merge backup"</string>
+    <string name="merge_backup_note">"Skip identical books and keep local progress and bookmarks. Only fill in missing preferences."</string>
+    <string name="restore_result">"Restored %1$d, skipped %2$d duplicates"</string>
+    <string name="smart_resume">"Smart resume"</string>
+    <string name="smart_resume_hint">"After a pause of 5 minutes or more, replay about 5 seconds of the current chapter."</string>
+    <string name="timer_title">"Sleep timer"</string>
+    <string name="timer_again">"Use again · %1$s"</string>
+    <string name="timer_cancel">"Cancel timer"</string>
+    <string name="timer_minutes">"%1$d min"</string>
+    <string name="timer_custom">"Custom minutes"</string>
+    <string name="timer_chapter_end">"End of chapter"</string>
+    <string name="timer_chapters">"%1$d chapters"</string>
+    <string name="timer_fade">"Fade over the last 30 seconds"</string>
+    <string name="now_playing">"Playing"</string>
+    <string name="history_listen">"History · Tap to listen"</string>
+    <string name="find_current_chapter">"Current chapter"</string>
+</resources>

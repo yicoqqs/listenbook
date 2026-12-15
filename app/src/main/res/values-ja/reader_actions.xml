@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"並べ替え"</string>
+    <string name="start_audio">"再生する"</string>
+    <string name="resume_audio">"再生を再開"</string>
+    <string name="audio_chapter">"第%1$d章"</string>
+    <string name="shelf_unread">"未読"</string>
+    <string name="shelf_no_results">"該当する本はありません。タップして検索を解除"</string>
+    <string name="shelf_first_book">"本を読み込んで始めましょう"</string>
+    <string name="shelf_all_books">"すべての本"</string>
+    <string name="reader_focus">"読書モード"</string>
+    <string name="reader_controls">"操作を表示"</string>
+    <string name="skip_backward">"15秒戻る"</string>
+    <string name="skip_forward">"15秒進む"</string>
+    <string name="menu_reading">"読書"</string>
+    <string name="menu_listening">"読み上げ"</string>
+    <string name="menu_tools">"ツール"</string>
+    <string name="shelf_undo">"元に戻す"</string>
+    <string name="shelf_changed">"本棚が更新されました。選択を確認してください。"</string>
+    <string name="pause_before_removing">"選択した本の再生を一時停止してから削除してください。"</string>
+    <string name="books_recovered">"%1$d 冊の保存データを復元しました"</string>
+    <string name="books_skipped">"重複する %1$d 冊をスキップしました"</string>
+    <string name="merge_backup">"バックアップを統合"</string>
+    <string name="merge_backup_note">"本文が同じ本をスキップし、端末の進捗としおりを保持します。未設定の項目のみ補います。"</string>
+    <string name="restore_result">"%1$d 冊を復元し、重複する %2$d 冊をスキップしました"</string>
+    <string name="smart_resume">"スマート再開"</string>
+    <string name="smart_resume_hint">"5 分以上一時停止した後に再開すると、同じ章の中で約 5 秒戻ります。"</string>
+    <string name="timer_title">"スリープタイマー"</string>
+    <string name="timer_again">"前回と同じ · %1$s"</string>
+    <string name="timer_cancel">"タイマーを解除"</string>
+    <string name="timer_minutes">"%1$d 分"</string>
+    <string name="timer_custom">"分数を指定"</string>
+    <string name="timer_chapter_end">"この章の最後"</string>
+    <string name="timer_chapters">"あと %1$d 章"</string>
+    <string name="timer_fade">"最後の 30 秒で音量を下げる"</string>
+    <string name="now_playing">"再生中"</string>
+    <string name="history_listen">"履歴 · タップで再生"</string>
+    <string name="find_current_chapter">"現在の章へ"</string>
+</resources>

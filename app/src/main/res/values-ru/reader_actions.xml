@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"Сортировка"</string>
+    <string name="start_audio">"Слушать"</string>
+    <string name="resume_audio">"Продолжить"</string>
+    <string name="audio_chapter">"Гл. %1$d"</string>
+    <string name="shelf_unread">"Не прочитано"</string>
+    <string name="shelf_no_results">"Нет результатов. Нажмите, чтобы очистить поиск."</string>
+    <string name="shelf_first_book">"Добавьте книгу для прослушивания"</string>
+    <string name="shelf_all_books">"Все книги"</string>
+    <string name="reader_focus">"Чтение"</string>
+    <string name="reader_controls">"Управление"</string>
+    <string name="skip_backward">"Назад на 15 секунд"</string>
+    <string name="skip_forward">"Вперёд на 15 секунд"</string>
+    <string name="menu_reading">"Чтение"</string>
+    <string name="menu_listening">"Озвучивание"</string>
+    <string name="menu_tools">"Инструменты"</string>
+    <string name="shelf_undo">"Отменить"</string>
+    <string name="shelf_changed">"Библиотека изменилась. Проверьте выбор."</string>
+    <string name="pause_before_removing">"Приостановите воспроизведение выбранной книги перед удалением."</string>
+    <string name="books_recovered">"Восстановлено локальных копий: %1$d"</string>
+    <string name="books_skipped">"Пропущено дубликатов: %1$d"</string>
+    <string name="merge_backup">"Объединить с резервной копией"</string>
+    <string name="merge_backup_note">"Книги с одинаковым текстом пропускаются. Местный прогресс и закладки сохраняются. Добавляются только недостающие настройки."</string>
+    <string name="restore_result">"Восстановлено: %1$d. Пропущено дубликатов: %2$d"</string>
+    <string name="smart_resume">"Умное продолжение"</string>
+    <string name="smart_resume_hint">"После паузы от 5 минут воспроизвести заново около 5 секунд текущей главы."</string>
+    <string name="timer_title">"Таймер сна"</string>
+    <string name="timer_again">"Повторить · %1$s"</string>
+    <string name="timer_cancel">"Отменить таймер"</string>
+    <string name="timer_minutes">"%1$d мин"</string>
+    <string name="timer_custom">"Указать минуты"</string>
+    <string name="timer_chapter_end">"До конца главы"</string>
+    <string name="timer_chapters">"Глав до остановки: %1$d"</string>
+    <string name="timer_fade">"Плавно уменьшить громкость за 30 с"</string>
+    <string name="now_playing">"Сейчас играет"</string>
+    <string name="history_listen">"История · Нажмите для запуска"</string>
+    <string name="find_current_chapter">"Текущая глава"</string>
+</resources>

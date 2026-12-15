@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"排序 / 分组"</string>
+    <string name="start_audio">"开始听书"</string>
+    <string name="resume_audio">"继续听书"</string>
+    <string name="audio_chapter">"第 %1$d 章"</string>
+    <string name="shelf_unread">"未读"</string>
+    <string name="shelf_no_results">"没有找到相关书籍\n点击清除搜索"</string>
+    <string name="shelf_first_book">"导入第一本书，开始听书"</string>
+    <string name="shelf_all_books">"查看全部书籍"</string>
+    <string name="reader_focus">"纯阅读"</string>
+    <string name="reader_controls">"显示控制栏"</string>
+    <string name="skip_backward">"快退 15 秒"</string>
+    <string name="skip_forward">"快进 15 秒"</string>
+    <string name="menu_reading">"阅读"</string>
+    <string name="menu_listening">"朗读"</string>
+    <string name="menu_tools">"工具"</string>
+    <string name="shelf_undo">"撤销"</string>
+    <string name="shelf_changed">"书架已变化，请重新确认"</string>
+    <string name="pause_before_removing">"请先暂停所选书籍的播放，再移除"</string>
+    <string name="books_recovered">"已找回 %1$d 本的本地记录"</string>
+    <string name="books_skipped">"已跳过 %1$d 本重复书籍"</string>
+    <string name="merge_backup">"合并恢复"</string>
+    <string name="merge_backup_note">"跳过正文相同的书，保留本机进度和书签。只补充尚未设置的偏好。"</string>
+    <string name="restore_result">"已恢复 %1$d 本，跳过重复书籍 %2$d 本"</string>
+    <string name="smart_resume">"智能续听"</string>
+    <string name="smart_resume_hint">"暂停满 5 分钟后，续听时回听约 5 秒，不退到上一章。"</string>
+    <string name="timer_title">"睡眠定时"</string>
+    <string name="timer_again">"再次定时 · %1$s"</string>
+    <string name="timer_cancel">"取消定时"</string>
+    <string name="timer_minutes">"%1$d 分钟"</string>
+    <string name="timer_custom">"自定义分钟"</string>
+    <string name="timer_chapter_end">"听完本章"</string>
+    <string name="timer_chapters">"再听 %1$d 章"</string>
+    <string name="timer_fade">"最后 30 秒渐弱"</string>
+    <string name="now_playing">"正在朗读"</string>
+    <string name="history_listen">"听书历史 · 点击续听"</string>
+    <string name="find_current_chapter">"定位当前章"</string>
+</resources>

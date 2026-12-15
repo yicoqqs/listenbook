@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"ترتيب"</string>
+    <string name="start_audio">"استمع"</string>
+    <string name="resume_audio">"تابع الاستماع"</string>
+    <string name="audio_chapter">"الفصل %1$d"</string>
+    <string name="shelf_unread">"غير مقروء"</string>
+    <string name="shelf_no_results">"لا نتائج. اضغط لمسح البحث."</string>
+    <string name="shelf_first_book">"استورد كتابًا لبدء الاستماع"</string>
+    <string name="shelf_all_books">"كل الكتب"</string>
+    <string name="reader_focus">"وضع القراءة"</string>
+    <string name="reader_controls">"إظهار التحكم"</string>
+    <string name="skip_backward">"رجوع 15 ثانية"</string>
+    <string name="skip_forward">"تقديم 15 ثانية"</string>
+    <string name="menu_reading">"القراءة"</string>
+    <string name="menu_listening">"الاستماع"</string>
+    <string name="menu_tools">"الأدوات"</string>
+    <string name="shelf_undo">"تراجع"</string>
+    <string name="shelf_changed">"تغيّرت المكتبة. راجع اختيارك."</string>
+    <string name="pause_before_removing">"أوقف تشغيل الكتاب المحدد مؤقتًا قبل إزالته."</string>
+    <string name="books_recovered">"تم استرجاع %1$d من النسخ المحفوظة"</string>
+    <string name="books_skipped">"تم تخطي %1$d من الكتب المكررة"</string>
+    <string name="merge_backup">"دمج النسخة الاحتياطية"</string>
+    <string name="merge_backup_note">"تخطي الكتب ذات النص المطابق والاحتفاظ بالتقدم والإشارات المرجعية المحلية. تُستكمل التفضيلات غير المحددة فقط."</string>
+    <string name="restore_result">"تمت استعادة %1$d وتخطي %2$d من الكتب المكررة"</string>
+    <string name="smart_resume">"استئناف ذكي"</string>
+    <string name="smart_resume_hint">"بعد توقف 5 دقائق أو أكثر، أعد تشغيل نحو 5 ثوانٍ من الفصل الحالي."</string>
+    <string name="timer_title">"مؤقت النوم"</string>
+    <string name="timer_again">"استخدام مجددًا · %1$s"</string>
+    <string name="timer_cancel">"إلغاء المؤقت"</string>
+    <string name="timer_minutes">"%1$d دقيقة"</string>
+    <string name="timer_custom">"تحديد الدقائق"</string>
+    <string name="timer_chapter_end">"نهاية الفصل"</string>
+    <string name="timer_chapters">"%1$d فصول"</string>
+    <string name="timer_fade">"خفض الصوت خلال آخر 30 ثانية"</string>
+    <string name="now_playing">"قيد التشغيل"</string>
+    <string name="history_listen">"السجل · اضغط للاستماع"</string>
+    <string name="find_current_chapter">"الفصل الحالي"</string>
+</resources>

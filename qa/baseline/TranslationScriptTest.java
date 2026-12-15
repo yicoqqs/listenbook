@@ -1,0 +1,4 @@
+package com.voicetxt.reader;
+public class TranslationScriptTest {
+    public static void main(String[] args){String[] fixtures={"ページを開いて、コーヒーを飲みます。","ｺｰﾋｰを読みます。","الـكتاب جميل","dʼaccord, lisons ce livre.","छोटा घोड़ा किताब पढ़ रहा है।","작은 말이 책을 읽고 있습니다。"};for(String sample:fixtures){StringBuilder joined=new StringBuilder();for(TranslationText.Span span:TranslationText.split(sample)){if(span.group==8)throw new AssertionError("Unexpected unknown-script span: "+span.text);joined.append(span.text);}if(!joined.toString().equals(sample))throw new AssertionError("Text changed");}if(TranslationText.group('α')!=8)throw new AssertionError("Unsupported script accepted");System.out.println("PASS: Japanese long vowels, halfwidth Katakana, Arabic tatweel, modifier apostrophes, Hindi and Korean; exact source coverage; unsupported scripts remain identifiable");}
+}

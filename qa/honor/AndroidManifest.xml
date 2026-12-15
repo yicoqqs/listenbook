@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation
+        android:name="com.voicetxt.reader.HonorFlowTest"
+        android:targetPackage="com.voicetxt.reader.qa230" />
+    <instrumentation
+        android:name="com.voicetxt.reader.HonorDailyTest"
+        android:targetPackage="com.voicetxt.reader.qa230" />
+</manifest>

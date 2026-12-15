@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"Trier"</string>
+    <string name="start_audio">"Écouter"</string>
+    <string name="resume_audio">"Reprendre"</string>
+    <string name="audio_chapter">"Chap. %1$d"</string>
+    <string name="shelf_unread">"Non lu"</string>
+    <string name="shelf_no_results">"Aucun résultat. Touchez pour effacer la recherche."</string>
+    <string name="shelf_first_book">"Importez un livre pour commencer"</string>
+    <string name="shelf_all_books">"Tous les livres"</string>
+    <string name="reader_focus">"Mode lecture"</string>
+    <string name="reader_controls">"Commandes"</string>
+    <string name="skip_backward">"Reculer de 15 secondes"</string>
+    <string name="skip_forward">"Avancer de 15 secondes"</string>
+    <string name="menu_reading">"Lecture"</string>
+    <string name="menu_listening">"Écoute"</string>
+    <string name="menu_tools">"Outils"</string>
+    <string name="shelf_undo">"Annuler"</string>
+    <string name="shelf_changed">"La bibliothèque a changé. Vérifiez la sélection."</string>
+    <string name="pause_before_removing">"Mettez en pause le livre sélectionné avant de le retirer."</string>
+    <string name="books_recovered">"%1$d copies locales récupérées"</string>
+    <string name="books_skipped">"%1$d doublons ignorés"</string>
+    <string name="merge_backup">"Fusionner la sauvegarde"</string>
+    <string name="merge_backup_note">"Les textes identiques sont ignorés. La progression et les signets locaux sont conservés. Seuls les réglages manquants sont ajoutés."</string>
+    <string name="restore_result">"%1$d livres restaurés, %2$d doublons ignorés"</string>
+    <string name="smart_resume">"Reprise intelligente"</string>
+    <string name="smart_resume_hint">"Après au moins 5 minutes de pause, réécoutez environ 5 secondes du chapitre en cours."</string>
+    <string name="timer_title">"Minuterie de sommeil"</string>
+    <string name="timer_again">"Répéter · %1$s"</string>
+    <string name="timer_cancel">"Annuler la minuterie"</string>
+    <string name="timer_minutes">"%1$d min"</string>
+    <string name="timer_custom">"Choisir les minutes"</string>
+    <string name="timer_chapter_end">"Fin du chapitre"</string>
+    <string name="timer_chapters">"%1$d chapitres"</string>
+    <string name="timer_fade">"Baisser le son les 30 dernières secondes"</string>
+    <string name="now_playing">"En lecture"</string>
+    <string name="history_listen">"Historique · Touchez pour écouter"</string>
+    <string name="find_current_chapter">"Chapitre actuel"</string>
+</resources>

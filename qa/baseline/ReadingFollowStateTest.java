@@ -1,0 +1,5 @@
+package com.voicetxt.reader;
+public class ReadingFollowStateTest {
+    static void check(boolean yes,String message){if(!yes)throw new AssertionError(message);}
+    public static void main(String[] args){ReadingFollowState state=new ReadingFollowState();check(!state.blocked(100,false),"initial follow");state.manualMovement(1000);check(state.blocked(10999,false),"must wait full ten seconds");check(!state.blocked(11000,false),"ten second boundary");state.manualMovement(10500);check(state.blocked(20499,false),"new movement restarts wait");check(state.remaining(15000)==5500,"remaining delay");check(state.blocked(30000,true),"holding screen prevents relocation");state.manualMovement(30000);check(state.blocked(39999,false),"release restarts wait");state.clear();check(state.resumeAt==0&&!state.blocked(40000,false),"explicit navigation resumes follow");check(state.remaining(40000)==0,"no negative delay");System.out.println("PASS: ten-second boundary; renewed touch/fling activity; finger held; release; explicit reset; nonnegative deadlines");}
+}

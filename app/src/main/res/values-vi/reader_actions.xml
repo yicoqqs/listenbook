@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"Sắp xếp"</string>
+    <string name="start_audio">"Bắt đầu nghe"</string>
+    <string name="resume_audio">"Nghe tiếp"</string>
+    <string name="audio_chapter">"Chương %1$d"</string>
+    <string name="shelf_unread">"Chưa đọc"</string>
+    <string name="shelf_no_results">"Không tìm thấy. Nhấn để xóa tìm kiếm."</string>
+    <string name="shelf_first_book">"Nhập sách để bắt đầu nghe"</string>
+    <string name="shelf_all_books">"Tất cả sách"</string>
+    <string name="reader_focus">"Chế độ đọc"</string>
+    <string name="reader_controls">"Hiện điều khiển"</string>
+    <string name="skip_backward">"Lùi 15 giây"</string>
+    <string name="skip_forward">"Tiến 15 giây"</string>
+    <string name="menu_reading">"Đọc"</string>
+    <string name="menu_listening">"Nghe"</string>
+    <string name="menu_tools">"Công cụ"</string>
+    <string name="shelf_undo">"Hoàn tác"</string>
+    <string name="shelf_changed">"Kệ sách đã thay đổi. Hãy kiểm tra lại."</string>
+    <string name="pause_before_removing">"Tạm dừng phát sách đã chọn trước khi gỡ."</string>
+    <string name="books_recovered">"Đã khôi phục %1$d bản lưu trên máy"</string>
+    <string name="books_skipped">"Đã bỏ qua %1$d sách trùng"</string>
+    <string name="merge_backup">"Hợp nhất bản sao lưu"</string>
+    <string name="merge_backup_note">"Bỏ qua sách có nội dung giống nhau, giữ tiến độ và dấu trang trên máy. Chỉ thêm các tùy chọn chưa đặt."</string>
+    <string name="restore_result">"Đã khôi phục %1$d sách, bỏ qua %2$d sách trùng"</string>
+    <string name="smart_resume">"Nghe tiếp thông minh"</string>
+    <string name="smart_resume_hint">"Sau khi tạm dừng ít nhất 5 phút, nghe lại khoảng 5 giây trong chương hiện tại."</string>
+    <string name="timer_title">"Hẹn giờ ngủ"</string>
+    <string name="timer_again">"Dùng lại · %1$s"</string>
+    <string name="timer_cancel">"Hủy hẹn giờ"</string>
+    <string name="timer_minutes">"%1$d phút"</string>
+    <string name="timer_custom">"Nhập số phút"</string>
+    <string name="timer_chapter_end">"Hết chương này"</string>
+    <string name="timer_chapters">"Thêm %1$d chương"</string>
+    <string name="timer_fade">"Giảm âm trong 30 giây cuối"</string>
+    <string name="now_playing">"Đang phát"</string>
+    <string name="history_listen">"Lịch sử · Chạm để nghe"</string>
+    <string name="find_current_chapter">"Chương hiện tại"</string>
+</resources>

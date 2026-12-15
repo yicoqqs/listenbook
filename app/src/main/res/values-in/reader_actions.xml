@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"Urutkan"</string>
+    <string name="start_audio">"Dengarkan"</string>
+    <string name="resume_audio">"Lanjutkan"</string>
+    <string name="audio_chapter">"Bab %1$d"</string>
+    <string name="shelf_unread">"Belum dibaca"</string>
+    <string name="shelf_no_results">"Tidak ada hasil. Ketuk untuk menghapus pencarian."</string>
+    <string name="shelf_first_book">"Impor buku untuk mulai mendengarkan"</string>
+    <string name="shelf_all_books">"Semua buku"</string>
+    <string name="reader_focus">"Mode baca"</string>
+    <string name="reader_controls">"Tampilkan kontrol"</string>
+    <string name="skip_backward">"Mundur 15 detik"</string>
+    <string name="skip_forward">"Maju 15 detik"</string>
+    <string name="menu_reading">"Baca"</string>
+    <string name="menu_listening">"Dengarkan"</string>
+    <string name="menu_tools">"Alat"</string>
+    <string name="shelf_undo">"Urungkan"</string>
+    <string name="shelf_changed">"Perpustakaan berubah. Periksa pilihan lagi."</string>
+    <string name="pause_before_removing">"Jeda buku yang dipilih sebelum menghapusnya."</string>
+    <string name="books_recovered">"%1$d salinan lokal dipulihkan"</string>
+    <string name="books_skipped">"%1$d duplikat dilewati"</string>
+    <string name="merge_backup">"Gabungkan cadangan"</string>
+    <string name="merge_backup_note">"Lewati buku dengan teks yang sama dan pertahankan progres serta markah lokal. Hanya isi preferensi yang belum diatur."</string>
+    <string name="restore_result">"%1$d dipulihkan, %2$d duplikat dilewati"</string>
+    <string name="smart_resume">"Lanjutkan otomatis"</string>
+    <string name="smart_resume_hint">"Setelah jeda minimal 5 menit, ulangi sekitar 5 detik dari bab ini saat melanjutkan."</string>
+    <string name="timer_title">"Timer tidur"</string>
+    <string name="timer_again">"Gunakan lagi · %1$s"</string>
+    <string name="timer_cancel">"Batalkan timer"</string>
+    <string name="timer_minutes">"%1$d menit"</string>
+    <string name="timer_custom">"Tentukan menit"</string>
+    <string name="timer_chapter_end">"Akhir bab"</string>
+    <string name="timer_chapters">"%1$d bab"</string>
+    <string name="timer_fade">"Kecilkan suara dalam 30 detik terakhir"</string>
+    <string name="now_playing">"Diputar"</string>
+    <string name="history_listen">"Riwayat · Ketuk untuk mendengar"</string>
+    <string name="find_current_chapter">"Bab saat ini"</string>
+</resources>

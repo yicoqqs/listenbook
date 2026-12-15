@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"क्रम और समूह"</string>
+    <string name="start_audio">"सुनें"</string>
+    <string name="resume_audio">"सुनना जारी रखें"</string>
+    <string name="audio_chapter">"अध्याय %1$d"</string>
+    <string name="shelf_unread">"अपठित"</string>
+    <string name="shelf_no_results">"कोई परिणाम नहीं। खोज हटाने के लिए टैप करें।"</string>
+    <string name="shelf_first_book">"सुनने के लिए एक किताब जोड़ें"</string>
+    <string name="shelf_all_books">"सभी किताबें"</string>
+    <string name="reader_focus">"पठन मोड"</string>
+    <string name="reader_controls">"नियंत्रण दिखाएँ"</string>
+    <string name="skip_backward">"15 सेकंड पीछे"</string>
+    <string name="skip_forward">"15 सेकंड आगे"</string>
+    <string name="menu_reading">"पढ़ना"</string>
+    <string name="menu_listening">"आवाज़"</string>
+    <string name="menu_tools">"टूल"</string>
+    <string name="shelf_undo">"पूर्ववत करें"</string>
+    <string name="shelf_changed">"लाइब्रेरी बदल गई है। चयन फिर से जाँचें।"</string>
+    <string name="pause_before_removing">"चुनी गई किताब हटाने से पहले उसका प्लेबैक रोकें।"</string>
+    <string name="books_recovered">"%1$d स्थानीय प्रतियाँ वापस मिलीं"</string>
+    <string name="books_skipped">"%1$d डुप्लिकेट छोड़े गए"</string>
+    <string name="merge_backup">"बैकअप मिलाएँ"</string>
+    <string name="merge_backup_note">"समान पाठ वाली किताबें छोड़ें। स्थानीय प्रगति और बुकमार्क रखें। केवल अनुपलब्ध सेटिंग जोड़ें।"</string>
+    <string name="restore_result">"%1$d बहाल हुए, %2$d डुप्लिकेट छोड़े गए"</string>
+    <string name="smart_resume">"स्मार्ट रीप्ले"</string>
+    <string name="smart_resume_hint">"कम से कम 5 मिनट के विराम के बाद इसी अध्याय के लगभग 5 सेकंड फिर से सुनें।"</string>
+    <string name="timer_title">"स्लीप टाइमर"</string>
+    <string name="timer_again">"फिर लगाएँ · %1$s"</string>
+    <string name="timer_cancel">"टाइमर रद्द करें"</string>
+    <string name="timer_minutes">"%1$d मिनट"</string>
+    <string name="timer_custom">"मिनट चुनें"</string>
+    <string name="timer_chapter_end">"अध्याय के अंत में"</string>
+    <string name="timer_chapters">"%1$d अध्याय"</string>
+    <string name="timer_fade">"आखिरी 30 सेकंड में आवाज़ कम करें"</string>
+    <string name="now_playing">"चल रहा है"</string>
+    <string name="history_listen">"इतिहास · सुनने के लिए टैप करें"</string>
+    <string name="find_current_chapter">"वर्तमान अध्याय"</string>
+</resources>

@@ -1,0 +1,307 @@
+package com.voicetxt.reader;
+
+import java.io.*;
+import java.nio.*;
+import java.nio.charset.*;
+import java.nio.file.Files;
+import java.net.URL;
+import java.util.*;
+import java.util.concurrent.Executor;
+
+/** Host simulation only. Methods marked by comments are filled by ExtractFlows. */
+public final class FlowHost {
+    static void check(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
+    static class Prefs extends HashMap<String,Object> {
+        Prefs edit() {return this;}
+        Prefs putString(String key,String value) {put(key,value);return this;}
+        Prefs putLong(String key,long value) {put(key,value);return this;}
+        Prefs putInt(String key,int value) {put(key,value);return this;}
+        Prefs putFloat(String key,float value) {put(key,value);return this;}
+        Prefs putBoolean(String key,boolean value) {put(key,value);return this;}
+        String getString(String key,String fallback) {return (String)getOrDefault(key,fallback);}
+        String getStringExtra(String key) {return (String)get(key);}
+        void apply() {}
+    }
+    static class SharedPreferences {
+        final Editor data=new Editor();
+        static class Editor extends Prefs {boolean commit(){return true;}}
+        Editor edit(){return data;}
+        boolean contains(String key){return data.containsKey(key);}
+    }
+    static class JSONObject extends HashMap<String,Object> {
+        Iterator<String> keys(){return keySet().iterator();}
+        double getDouble(String key){return ((Number)get(key)).doubleValue();}
+        long getLong(String key){return ((Number)get(key)).longValue();}
+        int getInt(String key){return ((Number)get(key)).intValue();}
+        boolean getBoolean(String key){return (Boolean)get(key);}
+    }
+    static class LibraryFiles {
+        /*FILES*/
+    }
+    static class AudioExport {
+        /*EXPORT*/
+    }
+    static class AudioCache {
+        /*CACHE*/
+    }
+    static class PlaybackService {
+        static MainActivity player;
+        static Object active;
+        static MainActivity reader(){return player;}
+        static void refreshActive(boolean force){}
+    }
+    static class ReadingCheckpoint {
+        static int last = -1;
+        static void writeLength(File file,String id,int length,int at,long version){last=at;}
+    }
+    static class LibraryDb {
+        static Executor io=Runnable::run;
+        static int recorded = -1;
+        static void record(MainActivity a,String kind,int offset,String note) {recorded=offset;}
+    }
+    static class R {
+        static class string {
+            static int ui_70=70,ui_82=82,ui_63=63,ui_71=71;
+            static int cast_mode_title,cast_mode_prompt,cast_audio_mode,cast_video_mode;
+        }
+    }
+    static class android {
+        static class R { static class string { static int cancel; } }
+    }
+    static class SystemClock {static long elapsedRealtime(){return 10_000;}}
+    static class TextView {String value;void setText(String x){value=x;}}
+    static class Queue {int limit=3;}
+    static class MainActivity {
+        static class Chapter {
+            final int start,end;
+            Chapter(int a,int b){start=a;end=b;}
+        }
+        boolean playing,finishedBook,manualView,destroyed,skipReported,spokeAny=true,readerVisible=true;
+        int completedBooks,generation,position,readingAnchor=-1,latestHighlightStart,castRetry,starts,stops,chapter;
+        boolean released,readerClosed;
+        void discardResume(){}
+        void resumeListening(){startReading();}
+        long lastSaveAt,checkpointVersion;
+        float rate=1f;
+        String book="书名",bookFile="book_a.txt",text="字".repeat(300);
+        List<Chapter> chapters=List.of(new Chapter(0,100),new Chapter(100,200),new Chapter(200,300));
+        Queue queue=new Queue();
+        TextView title=new TextView();
+        DlnaCast cast;
+        Prefs prefs=new Prefs(),intent=new Prefs().putString("book_id","a");
+        Prefs getIntent(){return intent;}
+        File getFilesDir(){return new File(System.getProperty("java.io.tmpdir"));}
+        final class Tools {
+            final MainActivity a=MainActivity.this;
+            SleepPlan timer=new SleepPlan();
+            String t(String zh,String en){return en;}
+            int visibleOffset(){return 87;}
+            void expire(){timer.clear();stop();}
+            /*STEPS*/
+        }
+        Tools tools=new Tools();
+        void resetReadingFollow(){}
+        void highlight(int start,int end){latestHighlightStart=start;}
+        void showPosition(boolean force){}
+        void startReading(){starts++;playing=true;}
+        void stop(){stop(true);}
+        void stop(boolean release){stops++;playing=false;released=release;save(true);}
+        void speakNext(){}
+        boolean valid(String id){return playing&&!destroyed&&id.equals("valid");}
+        String getString(int id){return Integer.toString(id);}
+        void setReaderStatus(String id){}
+        /*READER*/
+    }
+    static class Book {String id;Book(String id){this.id=id;}}
+    static class ShelfActivity {
+        List<Book> books=new ArrayList<>();
+        Prefs shelf=new Prefs();
+        String opened;
+        boolean playRequested,importRequested;
+        Prefs settings(){return shelf;}
+        void openCurrentReader(){opened="active";}
+        void open(Book b,boolean play){opened=b.id;playRequested=play;}
+        void importPage(){importRequested=true;}
+        void toast(String s){}
+        String t(String zh,String en){return en;}
+        /*SHELF*/
+    }
+    static class Context {
+        static int MODE_PRIVATE;
+        Prefs prefs=new Prefs();
+        Prefs getSharedPreferences(String key,int mode){return prefs;}
+        File getCacheDir(){return new File(System.getProperty("java.io.tmpdir"));}
+    }
+    static class DocumentImport {
+        static String pdf(Context c, File path) {throw new AssertionError("PDF needs Android");}
+        /*IMPORT*/
+    }
+    static class Device {String name="TV",key="id";URL location;}
+    static class AlertDialog {
+        interface Listener {void click(Object dialog,int button);}
+        static class Builder {
+            static Builder current;
+            Listener positive,neutral,negative;
+            Builder(Context c){}
+            Builder setTitle(int t){return this;}
+            Builder setMessage(int m){return this;}
+            Builder setPositiveButton(int text, Listener l){positive=l;return this;}
+            Builder setNeutralButton(int text, Listener l){neutral=l;return this;}
+            Builder setNegativeButton(int text, Listener l){negative=l;return this;}
+            void show(){current=this;}
+        }
+    }
+    static class DlnaCast {
+        static final long CONTROL_OUTAGE_MS=12_000L;
+        boolean closed,video,remotePlaying;
+        String playbackMessage;
+        Device device;
+        Context activity=new Context();
+        void close(){closed=true;device=null;}
+        void resetServer(){}
+        /*CAST*/
+    }
+    static void castChoices() throws Exception {
+        check(DlnaCast.checkTransport("",true,11_500,0)==0,"brief connection loss ended cast");
+        try {
+            DlnaCast.checkTransport("",true,12_500,0);
+            throw new AssertionError("link timeout ignored");
+        } catch (java.net.SocketTimeoutException expected) { /* retryable failure */ }
+        for(boolean video:new boolean[]{false,true}){
+            DlnaCast cast=new DlnaCast();
+            MainActivity reader=new MainActivity();reader.playing=true;reader.cast=cast;
+            Device tv=new Device();tv.location=new URL("http://example.invalid/");
+            cast.selectDevice(reader,tv);
+            AlertDialog.Builder menu=AlertDialog.Builder.current;
+            if(menu.negative!=null)menu.negative.click(null,-2);
+            check(reader.stops==0 && reader.playing && cast.device==null && cast.activity.prefs.isEmpty(),
+                    "cancel interrupted phone or selected a receiver");
+            cast.selectDevice(reader,tv);
+            menu=AlertDialog.Builder.current;
+            (video?menu.neutral:menu.positive).click(null,0);
+            check(reader.starts==1 && reader.stops==1 && cast.video==video && cast.device==tv,
+                    "confirmation routed incorrectly");
+            check("id".equals(cast.activity.prefs.get("receiver")), "device choice not saved");
+            cast.disconnect(reader,video);
+            check(reader.playing==video && reader.cast==null && cast.closed, "disconnect choice ignored");
+        }
+    }
+    static void resume() {
+        ShelfActivity shelf=new ShelfActivity();
+        shelf.resumeBook(false);
+        check(shelf.importRequested, "empty shelf did not request import");
+        shelf.shelf.putString("lastBook","a");
+        shelf.books.add(new Book("b"));shelf.books.add(new Book("a"));
+        shelf.resumeBook(true);
+        check("a".equals(shelf.opened)&&shelf.playRequested,"new import stole last opened position");
+        PlaybackService.player=new MainActivity();
+        shelf.shelf.putString("lastBook","b");
+        check(shelf.recent().id.equals("a"),"active reader did not take priority");
+        shelf.resumeBook(false);
+        check("active".equals(shelf.opened)&&PlaybackService.player.starts==0,"resume reading started audio");
+        shelf.resumeBook(true);shelf.resumeBook(true);
+        check(PlaybackService.player.starts==1,"active playback started twice");
+        PlaybackService.player=null;
+    }
+    static void progress() {
+        check(ReadingProgress.percent(1,8,false)==13,"half percent must round up");
+        check(ReadingProgress.percent(999,1000,false)==99,"unfinished book displayed as complete");
+        check(ReadingProgress.percent(999,1000,true)==100,"finished book should display 100%");
+        check(ReadingProgress.percent(0,0,false)==0&&ReadingProgress.percent(-1,20,false)==0,
+                "invalid lengths or offsets must not report progress");
+        check(ReadingProgress.percent(500_000_000,1_000_000_000,false)==50,"progress overflowed");
+        MainActivity a=new MainActivity();a.position=13;a.manualView=true;a.save(true);
+        check(a.prefs.get("position").equals(13)&&a.prefs.get("readingAnchor").equals(87)
+                &&a.prefs.get("percent").equals(29)&&ReadingCheckpoint.last==13,"manual and audio positions mixed");
+        check(a.prefs.get("audioPercent").equals(4)&&a.prefs.get("audioChapter").equals(1),
+                "resume audio used manual scroll position");
+        a.goTo(150,false);
+        check(!a.playing&&a.position==150&&LibraryDb.recorded==13,"paused jump or history incorrect");
+        a.goTo(200,true);
+        check(a.playing&&a.position==200&&a.prefs.get("readingAnchor").equals(-1),"active jump failed");
+        a.finishPlayback("stale",-1);
+        check(!a.finishedBook&&a.playing,"stale callback ended session");
+        a.finishPlayback("valid",-1);
+        check(!a.playing&&a.position==299&&a.prefs.get("percent").equals(100)&&a.finishedBook,"completion reset progress");
+        a.goTo(0,false);
+        check(!a.finishedBook&&a.prefs.get("percent").equals(0),"manual restart retained completion");
+        a.playing=true;a.queue.limit=2;a.tools.timer.chapters(0,2);
+        a.finishPlayback("valid",-1);
+        check(!a.playing&&!a.finishedBook&&a.position==200&&!a.tools.timer.active(),"timer lost next chapter");
+        a.playing=true;a.spokeAny=false;a.finishPlayback("valid",-1);
+        check(!a.playing&&!a.finishedBook,"book marked complete without playing anything");
+        long saved=a.checkpointVersion;
+        a.readerClosed=true;a.position=0;a.save(true);
+        check(a.checkpointVersion==saved&&a.prefs.get("position").equals(200)
+                &&ReadingCheckpoint.last==200,"closed reader rewrote progress");
+    }
+    static void transport() {
+        MainActivity a=new MainActivity();
+        a.text="你好吗。".repeat(75);
+        a.position=95;a.chapter=0;
+        PlaybackService.active=new Object();
+        a.tools.skip(15);
+        check(a.position>145&&a.position<180&&!a.playing&&!a.released,"paused cross-chapter forward lost session or seconds");
+        a.chapter=1;
+        a.tools.skip(-15);
+        check(a.position>=84&&a.position<100&&!a.playing&&!a.released,"paused cross-chapter rewind");
+        PlaybackService.active=null;
+    }
+    static void audio() throws Exception {
+        File folder=Files.createTempDirectory("qa-audio-").toFile();
+        File wave=new File(folder,"mono.wav");
+        short[] pcm=new short[]{Short.MIN_VALUE,-12,0,12,Short.MAX_VALUE};
+        Files.write(wave.toPath(),DlnaCast.wav(pcm,24_000));
+        CastPcm clip=AudioCache.read(wave);
+        check(clip.rate==24_000&&Arrays.equals(clip.samples,pcm),"WAV round trip");
+        File bad=new File(folder,"bad.wav");
+        Files.writeString(bad.toPath(),"truncated");
+        check(AudioCache.read(bad)==null&&!bad.exists(),"damaged clip not discarded");
+        File resampled=new File(folder,"out.wav");
+        try(RandomAccessFile out=new RandomAccessFile(resampled,"rw")){
+            short[] in=new short[22_050];Arrays.fill(in,(short)5000);
+            AudioExport.append(out,new CastPcm(in,22_050));
+            AudioExport.append(out,new CastPcm(new short[8_000],8_000));
+            check(out.length()==96_000,"resampling 2 seconds to 24 kHz 16-bit mono");
+            out.seek(47_998);check(Short.reverseBytes(out.readShort())==5000&&out.readShort()==0,"clip boundary");
+        }
+        check(wave.setLastModified(1_000_000),"could not set cache fixture age");
+        File pending=new File(folder,"progress.part");
+        Files.writeString(pending.toPath(),"pending");
+        AudioCache.prune(folder,96_010,2);
+        check(!wave.exists()&&pending.exists()&&resampled.exists(),"cache cleanup order");
+    }
+    static void preferences() throws Exception {
+        SharedPreferences dest=new SharedPreferences();
+        dest.data.putFloat("rate",1.5f);
+        JSONObject source=new JSONObject();
+        source.put("rate",2.0d);source.put("dictionary","重庆=重亲");
+        source.put("character:李明","li");source.put("roles",true);
+        source.put("chineseVoiceKey","zh");source.put("englishVoiceKey","en");source.put("japaneseVoiceKey","ja");
+        source.put("position",270);source.put("listened",337L);
+        LibraryFiles.prefs(dest,source,true);
+        check(dest.data.get("rate").equals(1.5f),"existing global preference overwritten");
+        check("li".equals(dest.data.get("character:李明"))&&dest.data.get("roles").equals(true),"lost dialogue prefs");
+        check("zh".equals(dest.data.get("chineseVoiceKey"))&&"en".equals(dest.data.get("englishVoiceKey"))
+                &&"ja".equals(dest.data.get("japaneseVoiceKey")),"lost language-specific voice prefs");
+        check(dest.data.get("listened").equals(337L)&&dest.data.get("position").equals(270),"lost progress");
+        LibraryFiles.prefs(dest,source,false);
+        check(dest.data.get("rate").equals(2f),"per-book speed not restored as float");
+    }
+    static void importFile() throws Exception {
+        int size=Boolean.getBoolean("qa.quick")?16_384:12*1_048_576;
+        String source="书".repeat(size);
+        byte[] gb=source.getBytes("GB18030");
+        String decoded=DocumentImport.read(new Context(),new ByteArrayInputStream(gb),"小说.TXT");
+        check(source.equals(decoded),"import path lost legacy encoding");
+        check(source.equals(BookIO.readStored(new ByteArrayInputStream(decoded.getBytes(StandardCharsets.UTF_8)))),
+                "imported text cannot be reopened");
+        String html="<p>书</p><div>文字</div>";
+        String visible=DocumentImport.read(new Context(),new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_16)),"网页.HTML");
+        check("书\n文字".equals(visible),"import path BOM or HTML");
+    }
+    public static void main(String[] args) throws Exception {
+        resume();progress();castChoices();transport();audio();preferences();importFile();
+        System.out.println("PASS: extracted shelf, progress, history, completion, timed stop, cast choices, skip, WAV, cache and preferences (host UI stubs)");
+    }
+}

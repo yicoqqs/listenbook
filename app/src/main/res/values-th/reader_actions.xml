@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_organize">"จัดเรียง"</string>
+    <string name="start_audio">"เริ่มฟัง"</string>
+    <string name="resume_audio">"ฟังต่อ"</string>
+    <string name="audio_chapter">"บทที่ %1$d"</string>
+    <string name="shelf_unread">"ยังไม่ได้อ่าน"</string>
+    <string name="shelf_no_results">"ไม่พบหนังสือ แตะเพื่อล้างการค้นหา"</string>
+    <string name="shelf_first_book">"นำเข้าหนังสือเพื่อเริ่มฟัง"</string>
+    <string name="shelf_all_books">"หนังสือทั้งหมด"</string>
+    <string name="reader_focus">"โหมดอ่าน"</string>
+    <string name="reader_controls">"แสดงปุ่มควบคุม"</string>
+    <string name="skip_backward">"ย้อนกลับ 15 วินาที"</string>
+    <string name="skip_forward">"เดินหน้า 15 วินาที"</string>
+    <string name="menu_reading">"การอ่าน"</string>
+    <string name="menu_listening">"การฟัง"</string>
+    <string name="menu_tools">"เครื่องมือ"</string>
+    <string name="shelf_undo">"เลิกทำ"</string>
+    <string name="shelf_changed">"ชั้นหนังสือเปลี่ยนแล้ว โปรดตรวจสอบอีกครั้ง"</string>
+    <string name="pause_before_removing">"หยุดเล่นหนังสือที่เลือกชั่วคราวก่อนนำออก"</string>
+    <string name="books_recovered">"กู้คืนสำเนาในเครื่อง %1$d เล่ม"</string>
+    <string name="books_skipped">"ข้ามหนังสือซ้ำ %1$d เล่ม"</string>
+    <string name="merge_backup">"รวมข้อมูลสำรอง"</string>
+    <string name="merge_backup_note">"ข้ามหนังสือที่มีข้อความเหมือนกัน เก็บความคืบหน้าและบุ๊กมาร์กในเครื่องไว้ เพิ่มเฉพาะการตั้งค่าที่ขาดไป"</string>
+    <string name="restore_result">"กู้คืน %1$d เล่ม ข้ามหนังสือซ้ำ %2$d เล่ม"</string>
+    <string name="smart_resume">"ฟังต่อแบบอัจฉริยะ"</string>
+    <string name="smart_resume_hint">"เมื่อหยุดอย่างน้อย 5 นาทีแล้วฟังต่อ จะย้อนกลับประมาณ 5 วินาทีภายในบทนี้"</string>
+    <string name="timer_title">"ตั้งเวลาหยุดเล่น"</string>
+    <string name="timer_again">"ใช้อีกครั้ง · %1$s"</string>
+    <string name="timer_cancel">"ยกเลิกตัวจับเวลา"</string>
+    <string name="timer_minutes">"%1$d นาที"</string>
+    <string name="timer_custom">"กำหนดนาที"</string>
+    <string name="timer_chapter_end">"จบบทนี้"</string>
+    <string name="timer_chapters">"อีก %1$d บท"</string>
+    <string name="timer_fade">"ลดเสียงใน 30 วินาทีสุดท้าย"</string>
+    <string name="now_playing">"กำลังเล่น"</string>
+    <string name="history_listen">"ประวัติ · แตะเพื่อฟัง"</string>
+    <string name="find_current_chapter">"บทปัจจุบัน"</string>
+</resources>
